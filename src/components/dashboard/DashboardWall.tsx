@@ -2,13 +2,13 @@
 
 import dynamic from 'next/dynamic';
 import { Pause, Play } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';import AccountCard from '@/components/AccountCard';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';import AccountCard from '@/components/panels/AccountCard';
 import { MetroStart, MetroStat, Tile, TileCluster, TileGlyph, ToastStack, WpProgress, tileSizes, type MetroEntry, type TileSpan } from '@/components/metro';
 import { sizeOptionsFor } from '@/lib/dashboard/start-layout';
 import { diffToastEvents, type ToastEvent } from '@/lib/dashboard/toasts';
 import type { DashboardWidget } from '@/lib/dashboard/widgets';
 
-const TrendPanel = dynamic(() => import('@/components/TrendPanel'), {
+const TrendPanel = dynamic(() => import('@/components/panels/TrendPanel'), {
   loading: () => <WpProgress label="正在加载趋势" />,
 });
 

@@ -1,4 +1,5 @@
 import type { QuotasResponse, UsageSeriesPoint } from '../types';
+import { parseFeedWidgets } from './parse';
 import { tileSizes, tileTones, type DashboardWidget, type TileIcon, type TileTone, type TrendPoint, type WidgetSource } from './widgets';
 
 const number = new Intl.NumberFormat('zh-CN');
@@ -85,8 +86,12 @@ export const quotaSource: WidgetSource = {
   id: 'quota',
   refreshMs: 60_000,
   async read(signal) {
-    const response = await fetch('/api/quotas', { cache: 'no-store', signal });
-    if (!response.ok) throw new Error('Quota request failed');
-    return quotaWidgets(await response.json() as QuotasResponse);
+    const response = await fetch('/api/feeds/llm-quotas', { cache: 'no-store', signal });
+    if (!response.ok) throw new Error('Feed request failed');
+    const feed = await response.json() as { degraded?: boolean; payload: QuotasResponse };
+    // The server keeps serving the last good payload after an upstream failure;
+    // flagging it keeps the wall's stale-data notice honest.
+    if (feed.degraded) throw new Error('Feed data is stale');
+    return parseFeedWidgets(quotaWidgets(feed.payload));
   },
 };

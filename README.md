@@ -19,23 +19,26 @@ pnpm start        # 生产模式，绑定 0.0.0.0:17342
 
 ## 架构
 
+分层与数据流总览见 **[ARCHITECTURE.md](./ARCHITECTURE.md)**。
+
 ```
 src/
   lib/
     types.ts              统一额度模型 + QuotaAdapter 接口
     adapters/             Magpie / Google 的服务端额度适配器及注册表
+    feeds/                服务端 feed 层：TTL 缓存、单飞刷新、降级供旧
     dashboard/
       widgets.ts          面板数据契约、尺寸和常用预设
-      quota-source.ts     把现有额度接口映射成面板
-      sources.ts          仪表盘数据源注册表
+      parse.ts            feed 产物的共享校验（坏数据进不了墙）
+      quota-source.ts     把额度 feed 映射成面板
+      sources.ts          客户端数据源注册表
   app/
-    api/quotas/route.ts   聚合额度适配器，统一输出
+    api/feeds/[source]/   通用 feed 路由：/api/feeds/<id> → 缓存快照
     page.tsx              连接数据源与磁贴墙
   components/
     metro/                Windows Phone 瓷砖组件库（可整体抽成独立包，只依赖 react + lucide-react）
-    dashboard/            仪表盘编排：数据 → 磁贴预设映射、通知差分
-    AccountCard.tsx       额度面板内容
-    TrendPanel.tsx        通用趋势面板内容
+    dashboard/            仪表盘编排：数据 → 磁贴预设映射、通知差分、feed 拉取
+    panels/               各类瓷砖的内容面板（额度卡、趋势图）
 public/
   start-background.svg    开始屏幕背景（可替换为自己的图片）
   fonts/                  Selawik 自托管字体（SIL OFL）
@@ -75,7 +78,7 @@ export function statusWidget(report: { id: string; title: string; message: strin
 }
 ```
 
-1. 实现 `WidgetSource.read(signal)`：读取并校验数据，转换成一个或多个 `DashboardWidget`。需要定期读取就设置 `refreshMs`。有凭证的服务先在服务端代理，不让浏览器拿到凭证。
+1. 数据在服务端读取的，先在 `src/lib/feeds/` 实现一个 `ServerFeed`（凭证只放这层），注册一行即获得 `GET /api/feeds/<id>` 与 TTL 缓存、降级供旧；纯公开数据也可以让 `WidgetSource.read(signal)` 直接读外部 API。然后写一个纯函数把 payload 转换成一个或多个 `DashboardWidget`，套上 `parseFeedWidgets()` 校验，需要定期读取就设置 `refreshMs`。
 2. 在 `src/lib/dashboard/sources.ts` 注册这个来源。已有类型不需要修改首页或网格。`tileSizes` 也提供 `small`（1×1）、`square`（2×2）、`wide`（4×2）、`large`（4×4）；宽度超过屏幕当前列数时自动收窄，额外面板自动排到后面。背景色相从 `tileTones` 取（七种已做色觉可分性校验，相邻轮换次序两两可分）；同一来源的多个面板可按顺序取不同色相，文字说明始终与颜色并存。
 3. 若需要未覆盖的交互或版式，给 `DashboardWidget` 增加一种 `kind`，在 `DashboardWall` 加对应渲染分支。通用数值磁贴直接用库里的 `MetroStat`（传数据即显示）；也可以直接用 `TileGrid` + `Tile`/`TileCluster` 组合本地 React 内容，`FlipFaces`、`SlideFaces`、`ToastStack` 等都从 `@/components/metro` 导入可复用；活动控件应放在动效区域外。
 

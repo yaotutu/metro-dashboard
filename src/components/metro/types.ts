@@ -22,9 +22,11 @@ export const tileTones = ['accent', 'emerald', 'violet', 'petrol', 'crimson', 'o
 export type TileTone = (typeof tileTones)[number];
 
 /** The icon set the kit can draw; extend the registry in TileGlyph. */
-export type TileIcon =
-  | 'activity' | 'calendar' | 'cost' | 'download' | 'upload' | 'layers'
-  | 'gauge' | 'wallet' | 'bird' | 'sparkles' | 'alert' | 'info' | 'settings';
+export const tileIcons = [
+  'activity', 'calendar', 'cost', 'download', 'upload', 'layers',
+  'gauge', 'wallet', 'bird', 'sparkles', 'alert', 'info', 'settings',
+] as const;
+export type TileIcon = (typeof tileIcons)[number];
 
 export function isSameSpan(a: TileSpan, b: TileSpan): boolean {
   return a.columns === b.columns && a.rows === b.rows
