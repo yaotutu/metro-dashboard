@@ -1,6 +1,7 @@
-# LLM 额度总览（dashboard）
+# Metro Dashboard（LLM 额度总览）
 
-聚合展示各平台大模型额度 / 用量的本地仪表盘，Next.js + 适配器架构。
+Windows Phone 开始屏幕风格的 Metro 磁贴仪表盘：聚合展示各平台大模型额度 / 用量，
+Next.js + 适配器架构。任何来源的数据，最终都以 WP 磁贴的形式汇到这一面墙上。
 
 ## 运行
 
