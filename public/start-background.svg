@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1920" viewBox="0 0 1440 1920">
+  <!-- Default Start-screen background: a very dark Metro texture. Replace this file
+       (or load ?bg=/your-photo.jpg) to use a photo, WP8.1 style. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080d16"/>
+      <stop offset="1" stop-color="#04060a"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.22" cy="0.12" r="0.6">
+      <stop offset="0" stop-color="#123a63" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#123a63" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.85" cy="0.88" r="0.65">
+      <stop offset="0" stop-color="#3d1a55" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#3d1a55" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowC" cx="0.12" cy="0.95" r="0.4">
+      <stop offset="0" stop-color="#0e3d3f" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#0e3d3f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1440" height="1920" fill="url(#base)"/>
+  <rect width="1440" height="1920" fill="url(#glowA)"/>
+  <rect width="1440" height="1920" fill="url(#glowB)"/>
+  <rect width="1440" height="1920" fill="url(#glowC)"/>
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="2">
+    <rect x="960" y="140" width="360" height="360" transform="rotate(16 1140 320)"/>
+    <rect x="180" y="520" width="220" height="220" transform="rotate(-14 290 630)"/>
+    <rect x="1120" y="1080" width="300" height="300" transform="rotate(22 1270 1230)"/>
+    <rect x="120" y="1400" width="260" height="260" transform="rotate(10 250 1530)"/>
+    <rect x="640" y="760" width="160" height="160" transform="rotate(-20 720 840)"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.028">
+    <rect x="520" y="240" width="120" height="120" transform="rotate(45 580 300)"/>
+    <rect x="900" y="1560" width="90" height="90" transform="rotate(30 945 1605)"/>
+    <rect x="320" y="1020" width="70" height="70" transform="rotate(18 355 1055)"/>
+    <rect x="1180" y="700" width="56" height="56" transform="rotate(-10 1208 728)"/>
+  </g>
+  <g stroke="#4b94e9" stroke-opacity="0.06" stroke-width="3" fill="none">
+    <path d="M -100 300 L 620 980"/>
+    <path d="M 900 -60 L 1540 480"/>
+    <path d="M 200 1980 L 980 1300"/>
+  </g>
+</svg>

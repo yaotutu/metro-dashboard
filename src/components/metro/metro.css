@@ -1,0 +1,330 @@
+/*
+ * The Windows Phone Start-screen kit's styles: wall, tiles, motion, edit chrome.
+ * Theme knobs a consumer provides: --accent, --accent-secondary, --motion-out,
+ * --ink (progress dots), --muted (chevron). All have fallbacks.
+ */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0; }
+
+.metro-screen {
+  --inset-start: max(10px, env(safe-area-inset-top));
+  --inset-end: max(10px, env(safe-area-inset-bottom));
+  width: min(100%, 1280px);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: var(--inset-start) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right)) var(--inset-end) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-left));
+}
+.start-wall { --tile-gap: 5px; --columns: 6; --target-rows: 8; container-type: inline-size; }
+.start-mosaic {
+  --unit: calc((100cqw - (var(--columns) - 1) * var(--tile-gap)) / var(--columns));
+  /* Fit a typical dashboard; new widgets can add rows instead of clipping content. */
+  --row-budget: calc((100dvh - var(--inset-start, 10px) - var(--inset-end, 10px) - (var(--target-rows) - 1) * var(--tile-gap)) / var(--target-rows));
+  --tile-row: clamp(calc(var(--unit) * .72), var(--row-budget), calc(var(--unit) * 1.38));
+  --type-unit: min(var(--unit), var(--tile-row));
+  --tile-pad: clamp(6px, calc(var(--type-unit) * .12), 19px);
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--tile-row), auto);
+  gap: var(--tile-gap);
+}
+.start-mosaic[data-packing='dense'] { grid-auto-flow: row dense; }
+.start-mosaic > [data-tile-item] {
+  grid-column: span min(var(--columns), var(--tile-columns));
+  grid-row: span var(--tile-rows);
+}
+.tile-cluster { display: grid; grid-template-columns: repeat(var(--cluster-columns), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--tile-gap); }
+.metro-tile {
+  --press-angle: 6deg;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--tile-pad, 12px);
+  /* Slightly translucent: the Start background photo glows through, WP8.1 style. */
+  background: color-mix(in srgb, var(--tile-background, var(--accent, #0067b7)) 92%, transparent);
+  color: var(--tile-color, #fff);
+  user-select: none;
+  -webkit-touch-callout: none;
+  animation: start-tile-in 300ms var(--motion-out, ease-out) var(--tile-delay) backwards;
+  transition: transform 210ms var(--motion-out, ease-out), filter 140ms var(--motion-out, ease-out);
+}
+/* Windows 8 Start tiles answered the mouse with a subtle tint; touch devices skip it. */
+@media (hover: hover) and (pointer: fine) {
+  .metro-tile:hover { filter: brightness(1.06); }
+  .metro-tile:active { filter: none; }
+}
+/* Background hues carry white text: all pair ≥ 4.5:1 and adjacent rotation pairs pass CVD checks. */
+.metro-tile[data-tone='accent'] { --tile-background: var(--accent, #0067b7); }
+.metro-tile[data-tone='emerald'] { --tile-background: #107c41; }
+.metro-tile[data-tone='violet'] { --tile-background: var(--accent-secondary, #68298d); --tile-back-background: #7a319e; }
+.metro-tile[data-tone='petrol'] { --tile-background: #0e7490; }
+.metro-tile[data-tone='crimson'] { --tile-background: #a20025; }
+.metro-tile[data-tone='orange'] { --tile-background: #c2410c; }
+.metro-tile[data-tone='magenta'] { --tile-background: #9c1b5e; --tile-back-background: #b3256d; }
+.metro-tile[data-wide='true'] { --press-angle: 4deg; }
+.metro-tile[data-edge] { transition-duration: 95ms; }
+.metro-tile[data-edge='left'] { transform-origin: right center; transform: perspective(650px) rotateY(calc(-1 * var(--press-angle))); }
+.metro-tile[data-edge='right'] { transform-origin: left center; transform: perspective(650px) rotateY(var(--press-angle)); }
+.metro-tile[data-edge='top'] { transform-origin: center bottom; transform: perspective(650px) rotateX(var(--press-angle)); }
+.metro-tile[data-edge='bottom'] { transform-origin: center top; transform: perspective(650px) rotateX(calc(-1 * var(--press-angle))); }
+/* Rearrange mode: the held tile floats under the finger, others stand down. */
+.metro-tile.tile-dragging {
+  z-index: 30;
+  transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0);
+  transition: none;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .55);
+  cursor: grabbing;
+  will-change: transform;
+}
+.metro-tile.tile-dragging .flip-card,
+.metro-tile.tile-dragging .ticker-track { animation-play-state: paused; }
+.metro-screen[data-editing='true'] .metro-tile[data-edge]:not(.tile-dragging) { transform: none; }
+.metro-screen[data-editing='true'] .start-mosaic { touch-action: none; }
+.tile-caption { font-size: clamp(11px, calc(var(--type-unit, 80px) * .18), 23px); line-height: 1.1; font-weight: 400; letter-spacing: .01em; overflow-wrap: anywhere; }
+/* Count badge, like a WP iconic tile's unread count; the caption always repeats the number in text. */
+.tile-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  z-index: 3;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #24292f;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+  /* The iconic tile's count bounced when it changed; the app re-keys the badge to replay this. */
+  animation: badge-pop 420ms var(--motion-out, ease-out);
+}
+@keyframes badge-pop {
+  0% { transform: scale(.4); opacity: 0; }
+  55% { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.flip-viewport { position: absolute; inset: 0; perspective: 680px; overflow: hidden; }
+.flip-card { position: absolute; inset: 0; transform-style: preserve-3d; }
+.flip-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.flip-front { background: color-mix(in srgb, var(--tile-background, var(--accent, #0067b7)) 92%, transparent); }
+.flip-back { transform: rotateX(180deg); background: color-mix(in srgb, var(--tile-back-background, var(--tile-background, var(--accent, #0067b7))) 92%, transparent); }
+.flip-card[data-live='true'] { animation: live-flip var(--flip-pace, 14s) var(--motion-out, ease-out) infinite; }
+.slide-viewport { height: var(--slide-height, 50px); overflow: hidden; }
+.slide-frame { height: var(--slide-height, 50px); }
+.ticker-track[data-live='true'] { animation: live-ticker var(--slide-pace, 14s) var(--motion-out, ease-out) infinite; }
+.live-value { display: inline-block; animation: value-in 340ms var(--motion-out, ease-out) backwards; }
+
+@keyframes start-tile-in {
+  from { transform: perspective(850px) translateX(-22px) rotateY(-42deg); transform-origin: 8% 50%; opacity: .16; }
+  to { transform: none; transform-origin: 8% 50%; opacity: 1; }
+}
+@keyframes value-in { from { transform: translateY(24%); opacity: .5; } to { transform: none; opacity: 1; } }
+@keyframes live-flip {
+  0%, 15% { transform: rotateX(0deg); }
+  20%, 42% { transform: rotateX(-180deg); }
+  47%, 100% { transform: rotateX(-360deg); }
+}
+@keyframes live-ticker {
+  0%, 34% { transform: translateY(0); }
+  39%, 69% { transform: translateY(calc(-1 * var(--slide-height, 50px))); }
+  74%, 100% { transform: translateY(calc(-2 * var(--slide-height, 50px))); }
+}
+.metro-screen[data-paused='true'] :is(.flip-card, .ticker-track) { animation: none; }
+
+@media (max-width: 579px) and (min-height: 700px) and (max-aspect-ratio: 3/5) {
+  .start-wall { --columns: 4; --target-rows: 11; }
+  .start-mosaic > [data-tile-item] {
+    grid-column: span min(var(--columns), var(--tile-compact-columns));
+    grid-row: span var(--tile-compact-rows);
+  }
+  .tile-cluster { grid-template-columns: repeat(var(--cluster-compact-columns), minmax(0, 1fr)); }
+}
+@media (min-width: 730px) and (orientation: landscape) {
+  .start-wall { --columns: 8; --target-rows: 6; --tile-gap: 7px; }
+}
+@media (min-width: 640px) and (min-aspect-ratio: 17/10) {
+  .start-wall { --columns: 12; --target-rows: 4; --tile-gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metro-tile, .live-value, .flip-card[data-live], .ticker-track[data-live] { animation: none; transition: none; }
+  .motion-toggle { display: none; }
+}
+@media print, (forced-colors: active) { .metro-tile { border: 1px solid CanvasText; } }
+
+/* Live-stat tile content (MetroStat). */
+.metric-tile { overflow: hidden; }
+.metric-content { min-height: 100%; }
+.metric-footer { display: flex; justify-content: space-between; align-items: end; gap: 4px; position: absolute; inset: auto var(--tile-pad) var(--tile-pad); }
+.metric-footer .tile-caption { pointer-events: none; }
+.metric-footer .motion-toggle { color: #fff; }
+.metric-content .flip-face {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 4px var(--tile-pad) calc(var(--tile-pad) + clamp(12px, calc(var(--type-unit) * .19), 24px));
+  text-align: center;
+}
+.metric-content .flip-back { align-items: flex-start; text-align: left; }
+.metric-content .flip-face svg { width: clamp(18px, calc(var(--type-unit) * .45), 56px); height: auto; }
+.metric-content .flip-back svg { width: clamp(15px, calc(var(--type-unit) * .27), 37px); }
+.metric-content .flip-face strong { font-size: clamp(21px, calc(var(--type-unit) * .55), 70px); line-height: 1; letter-spacing: -.03em; font-weight: 200; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.metric-content .flip-face small { font-size: .48em; }
+.metric-content .flip-face > span { font-size: clamp(8px, calc(var(--type-unit) * .12), 15px); line-height: 1.1; color: rgba(255, 255, 255, .8); }
+.metric-content .flip-face .notice-date { margin-top: 2px; }
+.stat-tile { padding: clamp(3px, calc(var(--type-unit) * .065), 9px); }
+.stat-content { height: 100%; display: grid; place-content: center; justify-items: center; gap: clamp(2px, calc(var(--type-unit) * .04), 5px); }
+.stat-content svg { width: clamp(13px, calc(var(--type-unit) * .27), 37px); height: auto; }
+.stat-content strong { font-size: clamp(10px, calc(var(--type-unit) * .21), 28px); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* Windows Phone's sliding-dots progress indicator. */
+.wp-progress-wrap { display: grid; justify-items: center; gap: 12px; padding-block: 22px; }
+.wp-progress { display: flex; gap: 5px; }
+.wp-progress i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink, currentcolor); animation: wp-dots 1.9s ease-in-out infinite; }
+.wp-progress i:nth-child(2) { animation-delay: .07s; }
+.wp-progress i:nth-child(3) { animation-delay: .14s; }
+.wp-progress i:nth-child(4) { animation-delay: .21s; }
+.wp-progress i:nth-child(5) { animation-delay: .28s; }
+@keyframes wp-dots {
+  0%, 12% { transform: translateX(-12px); }
+  48%, 60% { transform: translateX(12px); }
+  92%, 100% { transform: translateX(-12px); }
+}
+/* Windows Phone 8.1 Start background: photo behind the tiles, scrolling at half speed. */
+.start-backdrop {
+  position: fixed;
+  inset: -32vh 0;
+  z-index: -1;
+  background: #000 center / cover no-repeat;
+  opacity: 0;
+  transition: opacity .5s ease;
+  will-change: transform;
+}
+.start-backdrop[data-loaded='true'] { opacity: 1; animation: backdrop-drift 160s ease-in-out infinite; }
+/* A photo Start background drifted almost imperceptibly, like a very slow pan on the phone. */
+@keyframes backdrop-drift { 0%, 100% { background-position: 50% 50%; } 50% { background-position: 44% 56%; } }
+/* A scrim keeps tile text readable over any photo, the way the phone darkened it. */
+.start-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.34) 45%, rgba(0,0,0,.6)); }
+
+/* The app bar that slides up while rearranging the Start screen. */
+.start-appbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2vw, 18px);
+  padding: 8px max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right)) calc(8px + max(6px, env(safe-area-inset-bottom))) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-left));
+  background: rgba(21, 22, 26, .97);
+  border-top: 1px solid rgba(255, 255, 255, .07);
+  animation: appbar-up 240ms var(--motion-out, ease-out);
+}
+@keyframes appbar-up { from { transform: translateY(100%); } to { transform: none; } }
+.appbar-menu { position: relative; }
+.appbar-button { display: grid; justify-items: center; gap: 4px; padding: 4px 8px; border: 0; background: none; color: #fff; cursor: pointer; font: inherit; }
+.appbar-button svg { box-sizing: content-box; width: 24px; height: 24px; padding: 4px; border: 2px solid rgba(255, 255, 255, .85); border-radius: 999px; transition: background 140ms var(--motion-out, ease-out), border-color 140ms var(--motion-out, ease-out); }
+.appbar-button:hover svg { border-color: #fff; background: rgba(255, 255, 255, .12); }
+.appbar-button > span { font-size: 11px; color: rgba(255, 255, 255, .78); letter-spacing: .02em; }
+.appbar-done { margin-left: auto; }
+.size-picker {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  display: flex;
+  gap: 2px;
+  padding: 10px 6px;
+  background: rgba(21, 22, 26, .97);
+  border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+  animation: picker-in 180ms var(--motion-out, ease-out);
+}
+@keyframes picker-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.size-option { display: grid; justify-items: center; gap: 7px; padding: 8px 14px; border: 0; background: none; color: #fff; cursor: pointer; font: inherit; }
+.size-option:hover { background: rgba(255, 255, 255, .08); }
+.size-glyph { display: block; border: 1.5px solid rgba(255, 255, 255, .9); }
+.size-small { width: 11px; height: 11px; }
+.size-square { width: 22px; height: 22px; }
+.size-tall { width: 11px; height: 26px; }
+.size-wide { width: 34px; height: 16px; }
+.size-large { width: 26px; height: 26px; }
+.size-xl { width: 34px; height: 34px; }
+.size-label { font-size: 11px; color: rgba(255, 255, 255, .78); }
+.size-option[aria-checked='true'] { background: rgba(255, 255, 255, .1); }
+.size-option[aria-checked='true'] .size-glyph { border-color: #fff; background: rgba(255, 255, 255, .22); }
+.size-option[aria-checked='true'] .size-label { color: #fff; }
+
+/* Windows Phone's "more below" hint; only rendered when the wall actually overflows. */
+.start-more {
+  position: fixed;
+  left: 50%;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 24px;
+  color: var(--muted, #a8a8ac);
+  pointer-events: none;
+  /* Settle in, then bob gently like the phone's hint chevron. */
+  animation: start-more-in 320ms var(--motion-out, ease-out), more-bob 2.4s ease-in-out 600ms infinite;
+}
+@keyframes start-more-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes more-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% 4px; } }
+/* Windows Phone toast: one dark banner at the top, swipe up to dismiss. */
+.toast {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 12px max(16px, env(safe-area-inset-left));
+  background: #1d1d21;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  animation: toast-in 360ms var(--motion-out, ease-out);
+}
+@keyframes toast-in {
+  0% { transform: translateY(-110%); }
+  78% { transform: translateY(2.5%); }
+  100% { transform: none; }
+}
+.toast-out {
+  transform: translateY(-115%) !important;
+  transition: transform 280ms var(--motion-out, ease-out);
+  animation: none;
+}
+.toast-icon { flex: none; width: 26px; height: 26px; color: #fff; }
+.toast-body { margin: 0; display: grid; gap: 1px; min-width: 0; }
+.toast-body strong { font-size: 15px; font-weight: 400; letter-spacing: .01em; overflow-wrap: anywhere; }
+.toast-body span { font-size: 12.5px; color: rgba(255, 255, 255, .72); overflow-wrap: anywhere; }
+/* The pulse a tile gives when a toast taps through to it. */
+.tile-pulse { animation: tile-pulse 640ms var(--motion-out, ease-out); }
+@keyframes tile-pulse {
+  0% { transform: none; }
+  35% { transform: scale(.965); filter: brightness(1.25); }
+  100% { transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-more { animation: none; }
+  .start-backdrop { transition: none; }
+  .start-backdrop[data-loaded='true'] { animation: none; }
+  .start-appbar, .size-picker { animation: none; }
+  .wp-progress i { animation: none; transform: none; }
+  .toast { animation: none; }
+  .toast-out { transition: none; }
+  .tile-pulse { animation: none; }
+  .tile-badge { animation: none; }
+}
+@media print, (forced-colors: active) {
+  .start-backdrop, .start-appbar, .toast { display: none; }
+}
