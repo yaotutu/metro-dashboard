@@ -1,6 +1,8 @@
-import { adapters } from '@/lib/adapters';
-import type { PlatformResult, QuotasResponse } from '@/lib/types';
-import type { ServerFeed } from './types';
+import { adapters } from './adapters';
+import type { MetroManifest } from '../../src/lib/protocol/manifest';
+import type { PlatformResult } from './types';
+import { llmManifestFor } from './llm-manifest';
+import type { ServerFeed } from './feed-types';
 
 const ADAPTER_TIMEOUT_MS = 30_000;
 
@@ -24,15 +26,16 @@ function errorResult(adapterId: string, displayName: string, error: unknown): Pl
 }
 
 /**
- * The LLM quota feed: every registered quota adapter, one platform result each.
+ * The LLM quota feed, publishing a Metro manifest: every registered quota adapter,
+ * mapped to tiles server-side so any manifest-capable client can render it.
  * A failing platform degrades to an error result instead of failing the feed.
  */
-export const llmQuotasFeed: ServerFeed<QuotasResponse> = {
+export const llmQuotasFeed: ServerFeed<MetroManifest> = {
   id: 'llm-quotas',
   // Browsers poll every 60s; the server refreshes at most every 30s so staggered
   // viewers share one upstream read and still see fresh-enough data.
   refreshMs: 30_000,
-  async read() {
+  async read(): Promise<MetroManifest> {
     const platforms = await Promise.all(
       adapters.map(async (a) => {
         try {
@@ -42,6 +45,11 @@ export const llmQuotasFeed: ServerFeed<QuotasResponse> = {
         }
       }),
     );
-    return { fetchedAt: new Date().toISOString(), platforms };
+    return {
+      version: 1,
+      title: '大模型额度',
+      refreshMs: 60_000,
+      tiles: llmManifestFor(platforms),
+    };
   },
 };

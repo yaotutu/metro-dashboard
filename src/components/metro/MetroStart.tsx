@@ -11,7 +11,7 @@ import type { MetroEntry } from './types';
 
 const LONG_PRESS_MS = 450;
 /** The tile rides slightly above the finger while dragging, like the phone. */
-const DRAG_LIFT = -18;
+const DRAG_LIFT = -10;
 const INTERACTIVE = 'button, a, input, select, textarea, [data-no-tile-tilt]';
 
 /**
@@ -36,7 +36,7 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
   /** Renders one tile per entry; give the returned element a key of the entry id. */
   children: (entry: MetroEntry, order: number) => ReactNode;
 }) {
-  const [moreBelow, setMoreBelow] = useState(false);
+  const [moreTiles, setMoreTiles] = useState(false);
   const { ordered, move, setSpan, reset } = useMetroLayout(entries, storageKey);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -45,6 +45,7 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
   const [wake, setWake] = useState(0);
   const editing = editingId != null;
 
+  const screenRef = useRef<HTMLElement>(null);
   const wallRef = useRef<HTMLDivElement | null>(null);
   const press = useRef<{ id: string; x: number; y: number; timer: number } | null>(null);
   const drag = useRef<{ id: string; baseX: number; baseY: number } | null>(null);
@@ -52,13 +53,40 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
   const [flipTick, setFlipTick] = useState(0);
 
   useEffect(() => {
-    const check = () => setMoreBelow(document.documentElement.scrollHeight > window.innerHeight + 2);
+    const screen = screenRef.current;
+    if (!screen) return;
+    const landscape = window.matchMedia('(orientation: landscape)');
+    const check = () => setMoreTiles((landscape.matches
+      ? screen.scrollWidth - screen.clientWidth - screen.scrollLeft
+      : screen.scrollHeight - screen.clientHeight - screen.scrollTop) > 4);
+    const wheel = (event: WheelEvent) => {
+      if (!landscape.matches || event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-horizontal-scroll]') : null;
+      const canScrollTarget = target && (event.deltaY < 0
+        ? target.scrollLeft > 0
+        : target.scrollLeft + target.clientWidth < target.scrollWidth - 1);
+      const viewport = canScrollTarget ? target : screen;
+      if (!event.cancelable || viewport.scrollWidth <= viewport.clientWidth) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewport.clientWidth : 1;
+      viewport.scrollLeft += event.deltaY * unit;
+    };
+    const resize = new ResizeObserver(check);
+    const mosaic = wallRef.current?.querySelector('.start-mosaic');
+    resize.observe(screen);
+    if (mosaic) resize.observe(mosaic);
     check();
-    // Entrance transforms transiently inflate the projected scrollable area; re-measure once they settle.
-    const settle = setTimeout(check, 900);
-    window.addEventListener('resize', check);
-    return () => { clearTimeout(settle); window.removeEventListener('resize', check); };
-  }, [entries]);
+    landscape.addEventListener('change', check);
+    screen.addEventListener('scroll', check, { passive: true });
+    screen.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      resize.disconnect();
+      landscape.removeEventListener('change', check);
+      screen.removeEventListener('scroll', check);
+      screen.removeEventListener('wheel', wheel);
+    };
+  }, [entries, wake]);
 
   // Returning to the Start screen replayed the tile cascade, like coming back to the phone.
   useEffect(() => {
@@ -88,6 +116,7 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
     if (!flipTick) return;
     const before = flipBefore.current;
     flipBefore.current = new Map();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     for (const el of wallRef.current?.querySelectorAll<HTMLElement>('[data-widget-id]') ?? []) {
       const id = el.getAttribute('data-widget-id');
       if (!id) continue;
@@ -96,16 +125,14 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
       const now = el.getBoundingClientRect();
       const dx = prev.left - now.left;
       const dy = prev.top - now.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
       const sx = now.width > 0 ? prev.width / now.width : 1;
       const sy = now.height > 0 ? prev.height / now.height : 1;
       if (Math.abs(sx - 1) > .01 || Math.abs(sy - 1) > .01) {
-        // A resize morphs through the change, squeezing out of the old size with a spring.
         el.animate(
-          [{ transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transform: 'none' }],
-          { duration: 260, easing: 'cubic-bezier(.34, 1.3, .4, 1)' },
+          [{ transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }, { transformOrigin: 'top left', transform: 'none' }],
+          { duration: 215, easing: 'cubic-bezier(.2, .8, .3, 1)' },
         );
-      } else {
+      } else if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
         el.animate(
           [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
           { duration: 190, easing: 'cubic-bezier(.2, .8, .3, 1)' },
@@ -121,11 +148,12 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
     el.classList.add('tile-dragging');
     el.style.setProperty('--drag-x', '0px');
     el.style.setProperty('--drag-y', '0px');
-    // The little pop a tile gives when it lifts off the wall.
-    el.animate(
-      [{ transform: 'scale(1)' }, { transform: 'scale(1.09)', offset: .55 }, { transform: 'scale(1)' }],
-      { duration: 240, easing: 'cubic-bezier(.2, .8, .3, 1)', composite: 'add' },
-    );
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.035)', offset: .5 }, { transform: 'scale(1)' }],
+        { duration: 180, easing: 'cubic-bezier(.2, .8, .3, 1)', composite: 'add' },
+      );
+    }
     setDragId(id);
   }, [tileEl]);
 
@@ -143,11 +171,10 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
     const last = el.getBoundingClientRect();
     const dx = first.left - last.left;
     const dy = first.top - last.top;
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-      // The tile settles into its slot with a little landing bounce, matching the pick-up pop.
+    if ((Math.abs(dx) > 1 || Math.abs(dy) > 1) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.animate(
-        [{ transform: `translate(${dx}px, ${dy}px) scale(1.06)` }, { transform: 'none' }],
-        { duration: 240, easing: 'cubic-bezier(.34, 1.56, .4, 1)' },
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+        { duration: 190, easing: 'cubic-bezier(.2, .8, .3, 1)' },
       );
     }
   }, [tileEl]);
@@ -275,8 +302,8 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
 
   return (
     <>
-      <StartBackdrop />
-      <main className="metro-screen" data-paused={paused} data-editing={editing}>
+      <main ref={screenRef} className="metro-screen" aria-label={title} tabIndex={0} data-paused={paused} data-editing={editing}>
+        <StartBackdrop />
         <h1 className="sr-only">{title}</h1>
         {ordered.length ? (
           <>
@@ -288,7 +315,7 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
                 </TileGrid>
               </TileEditContext.Provider>
             </div>
-            {moreBelow && !editing && (
+            {moreTiles && !editing && (
               <div className="start-more" aria-hidden="true">
                 <ChevronDown size={20} strokeWidth={1.6} />
               </div>

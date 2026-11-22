@@ -1,0 +1,7 @@
+{
+  "title": "大模型额度仪表盘",
+  "sources": [
+    { "app": "quota", "url": "http://127.0.0.1:17343/manifest", "mode": "page" },
+    { "app": "photos-example", "url": "/examples/photo-app.json", "mode": "tile" }
+  ]
+}

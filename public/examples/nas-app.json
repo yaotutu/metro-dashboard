@@ -1,0 +1,27 @@
+{
+  "refreshMs": 30000,
+  "tiles": [
+    {
+      "id": "storage",
+      "template": "gauge",
+      "title": "NAS 存储",
+      "data": {
+        "balance": "18.2 TB 可用",
+        "items": [
+          { "id": "pool", "label": "存储池", "value": 0.62, "lowAt": 0.2 },
+          { "id": "photos", "label": "照片备份", "value": 0.94 }
+        ]
+      }
+    },
+    {
+      "id": "temp",
+      "template": "stat",
+      "title": "CPU 温度",
+      "data": {
+        "value": "52°C",
+        "label": "实时",
+        "flip": { "value": "78°C", "label": "今日峰值" }
+      }
+    }
+  ]
+}

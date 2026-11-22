@@ -1,9 +1,8 @@
 /**
- * Server-side dashboard feeds. A feed reads one upstream (credentials stay on the
- * server) and returns serializable data; the browser layers map feeds onto tiles.
+ * The collector produces a serializable snapshot for the player's HTTP proxy.
  */
 export interface ServerFeed<T> {
-  /** URL segment under /api/feeds/. */
+  /** Key for the collector's snapshot cache. */
   id: string;
   /**
    * Server-side refresh floor: browsers may poll as often as they like, the

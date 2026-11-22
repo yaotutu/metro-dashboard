@@ -40,6 +40,9 @@ export type MetroSizeOption = { id: string; label: string; span: TileSpan };
 export type MetroStatFace = { value: string; label?: string; unit?: string; icon?: TileIcon };
 export type MetroStatData = { title: string; primary: MetroStatFace; alternate?: MetroStatFace };
 
+/** One image in a photo tile, already resolved by the host application. */
+export type MetroPhotoImage = { src: string; alt?: string };
+
 /** What the wall needs to arrange a tile: identity, size, and the sizes it may become. */
 export type MetroEntry = {
   /** Stable across refreshes; arrangement and toasts key on it. */

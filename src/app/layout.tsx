@@ -10,10 +10,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0b0c0e",
+  themeColor: "#000000",
 };
 
-const themeInit = `(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q==='light'||q==='dark'?q:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(t==='light')document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#f4f4f5');}catch{}})();`;
+const themeInit = `(function(){try{var q=new URLSearchParams(location.search).get('theme');var t=q==='light'||q==='dark'?q:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;if(t==='light')document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#ffffff');}catch{}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

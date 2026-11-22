@@ -1,4 +1,4 @@
-import type { FeedSnapshot, ServerFeed } from './types';
+import type { FeedSnapshot, ServerFeed } from './feed-types';
 
 const FEED_TIMEOUT_MS = 30_000;
 

@@ -1,9 +1,12 @@
-import type { QuotaWidget } from '@/lib/dashboard/widgets';
-import { FlipFaces, TileGlyph } from '@/components/metro';
+import type { ReactNode } from 'react';
+import { FlipFaces, LiveValue, TileGlyph } from '@/components/metro';
+import { LOW_THRESHOLD, type ContentBlock } from '@/lib/protocol/manifest';
 import QuotaWindow from './Meter';
 
+type MetersBlock = Extract<ContentBlock, { block: 'meters' }>;
+
 /** Live tiles flip to their back face for a moment; the reset countdown lives there, like a real flip tile. */
-function until(iso?: string | null): string | null {
+function until(iso?: string): string | null {
   if (!iso) return null;
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return null;
@@ -14,55 +17,73 @@ function until(iso?: string | null): string | null {
   return `${Math.round(minutes / 1440)} 天后`;
 }
 
-export default function AccountCard({ widget, order = 0 }: { widget: QuotaWidget; order?: number }) {
-  const { title, source, windows, balance, icon } = widget;
-  const count = windows.length;
-  const lowCount = windows.filter((window) => window.remainingFraction <= 0.25).length;
-  const resets = windows.flatMap((window) => {
-    const at = until(window.resetsAt);
-    return at ? [{ label: window.label, at }] : [];
+/** The `meters` content block: quota-style gauges with a reset-countdown back face. */
+export default function AccountCard({ spec, motionControl }: { spec: MetersBlock; motionControl?: ReactNode }) {
+  const { title, source, items, balance, icon } = spec;
+  const count = items.length;
+  // A number followed by a unit can use the same hierarchy as the other readouts.
+  const balanceParts = balance?.match(/^([+-]?\d[\d,.]*)\s+([\p{L}][\p{L}\p{N}._-]*)$/u);
+  const balanceAmount = balanceParts?.[1] ?? balance;
+  const lowCount = items.filter((item) => item.value <= (item.lowAt ?? LOW_THRESHOLD)).length;
+  const resets = items.flatMap((item) => {
+    const at = until(item.resetsAt);
+    return at ? [{ id: item.id, label: item.label, at }] : [];
   });
 
+  const caption = (
+    <footer className="account-label tile-caption-line">
+      <h2 className="tile-caption">{title}</h2>
+      {source && <span className="tile-caption-meta">{source}</span>}
+    </footer>
+  );
   const face = (
-    <div className="account-face" data-single={count === 1}>
-      {count <= 2 && <TileGlyph icon={icon} className="account-symbol" strokeWidth={1.7} />}
-      {count > 0 && (
-        <dl className="quota-windows" data-single={count === 1} data-many={count > 2}>
-          {windows.map((window) => <QuotaWindow key={window.id} window={window} />)}
-        </dl>
-      )}
-      {balance && (
-        <p className="balance" data-primary={count === 0}><span>余额 </span><strong className="live-value" key={balance}>{balance}</strong></p>
-      )}
-    </div>
+    <>
+      <LiveValue as="span" className="tile-badge" value={lowCount} hidden={lowCount === 0} />
+      <div className="account-face">
+        {(count > 0 || icon) && (
+          <div className="account-overview" data-single={count === 1}>
+            {count <= 2 && <TileGlyph icon={icon} className="account-symbol tile-glyph" />}
+            {count > 0 && (
+              <dl className="quota-windows" data-single={count === 1} data-many={count > 2}>
+                {items.map((item) => <QuotaWindow key={item.id} item={item} />)}
+              </dl>
+            )}
+          </div>
+        )}
+        {balanceAmount && (
+          <p className="balance" data-primary={count === 0}>
+            <span>余额</span>{' '}
+            <span className="balance-readout">
+              <LiveValue value={balanceAmount} />
+              {balanceParts && <> <span>{balanceParts[2]}</span></>}
+            </span>
+          </p>
+        )}
+      </div>
+      {caption}
+    </>
   );
 
   // The moving faces are hidden from assistive tech, so the description carries everything they show.
   const summary = [
-    ...windows.map((window) => `${window.label} 剩余 ${Math.round(window.remainingFraction * 100)}%`),
+    ...items.map((item) => `${item.label} 剩余 ${Math.round(item.value * 100)}%`),
     ...(balance ? [`余额 ${balance}`] : []),
     ...resets.map(({ label, at }) => `${label} 重置 ${at}`),
   ].join('，');
 
   return (
-    <article className="account-content" data-flip={resets.length > 0}
-      aria-label={`${source} · ${title}${lowCount ? `，${lowCount} 项余量低` : ''}`}>
-      {resets.length ? (
-        <FlipFaces className="account-flip" pace={12.5 + ((order * 7) % 11) * 0.85}
-          description={summary}
-          front={face}
-          back={(
-            <div className="account-face account-reset">
-              <h3>重置</h3>
-              <ul>{resets.map(({ label, at }) => <li key={label}><span>{label}</span><strong>{at}</strong></li>)}</ul>
+    <article className="account-content" aria-label={`${[title, source].filter(Boolean).join(' · ')}${lowCount ? `，${lowCount} 项余量低` : ''}`}>
+      <FlipFaces fullTile className="account-flip" description={summary} front={face}
+        back={resets.length ? (
+          <>
+            <div className="account-reset">
+              <h3>额度重置</h3>
+              <ul>{resets.map(({ id, label, at }) => <li key={id}><span>{label}</span><LiveValue value={at} /></li>)}</ul>
             </div>
-          )} />
-      ) : face}
-      {lowCount > 0 && <span key={lowCount} className="tile-badge" aria-hidden="true">{lowCount}</span>}
-      <footer className="account-label">
-        <h2 className="tile-caption">{title}</h2>
-        <span>{source}</span>
-      </footer>
+            {caption}
+          </>
+        ) : undefined} />
+      {motionControl && <div className="tile-motion-controls">{motionControl}</div>}
     </article>
   );
 }

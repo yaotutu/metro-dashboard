@@ -1,22 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1920" viewBox="0 0 1440 1920">
-  <!-- Default Start-screen background: a very dark Metro texture. Replace this file
-       (or load ?bg=/your-photo.jpg) to use a photo, WP8.1 style. -->
+  <!-- Sample Start wallpaper. The tile renderer applies its own contrast scrim. -->
   <defs>
     <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#080d16"/>
-      <stop offset="1" stop-color="#04060a"/>
+      <stop offset="0" stop-color="#276086"/>
+      <stop offset="1" stop-color="#34326e"/>
     </linearGradient>
     <radialGradient id="glowA" cx="0.22" cy="0.12" r="0.6">
-      <stop offset="0" stop-color="#123a63" stop-opacity="0.5"/>
-      <stop offset="1" stop-color="#123a63" stop-opacity="0"/>
+      <stop offset="0" stop-color="#49c6df" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#49c6df" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowB" cx="0.85" cy="0.88" r="0.65">
-      <stop offset="0" stop-color="#3d1a55" stop-opacity="0.42"/>
-      <stop offset="1" stop-color="#3d1a55" stop-opacity="0"/>
+      <stop offset="0" stop-color="#be60d7" stop-opacity="0.76"/>
+      <stop offset="1" stop-color="#be60d7" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="glowC" cx="0.12" cy="0.95" r="0.4">
-      <stop offset="0" stop-color="#0e3d3f" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#0e3d3f" stop-opacity="0"/>
+      <stop offset="0" stop-color="#55cdba" stop-opacity="0.68"/>
+      <stop offset="1" stop-color="#55cdba" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1440" height="1920" fill="url(#base)"/>

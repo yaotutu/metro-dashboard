@@ -8,17 +8,26 @@
 .metro-screen {
   --inset-start: max(10px, env(safe-area-inset-top));
   --inset-end: max(10px, env(safe-area-inset-bottom));
+  --inset-right: max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right));
+  position: relative;
   width: min(100%, 1280px);
-  min-height: 100dvh;
+  height: 100dvh;
+  box-sizing: border-box;
   margin-inline: auto;
-  padding: var(--inset-start) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right)) var(--inset-end) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-left));
+  padding: var(--inset-start) var(--inset-right) var(--inset-end) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  touch-action: pan-y pinch-zoom;
 }
-.start-wall { --tile-gap: 5px; --columns: 6; --target-rows: 8; container-type: inline-size; }
+.metro-screen::-webkit-scrollbar { display: none; }
+.start-wall { --tile-gap: clamp(4px, calc(1px + .6vw), 7px); --columns: 6; --target-rows: 8; container-type: inline-size; overflow-x: clip; }
 .start-mosaic {
   --unit: calc((100cqw - (var(--columns) - 1) * var(--tile-gap)) / var(--columns));
-  /* Fit a typical dashboard; new widgets can add rows instead of clipping content. */
+  /* Fit the default rows to the viewport. Content can grow past this budget when needed. */
   --row-budget: calc((100dvh - var(--inset-start, 10px) - var(--inset-end, 10px) - (var(--target-rows) - 1) * var(--tile-gap)) / var(--target-rows));
-  --tile-row: clamp(calc(var(--unit) * .72), var(--row-budget), calc(var(--unit) * 1.38));
+  --min-tile-row: 42px;
+  --tile-row: clamp(var(--min-tile-row), var(--row-budget), calc(var(--unit) * 1.38));
   --type-unit: min(var(--unit), var(--tile-row));
   --tile-pad: clamp(6px, calc(var(--type-unit) * .12), 19px);
   display: grid;
@@ -33,34 +42,41 @@
 }
 .tile-cluster { display: grid; grid-template-columns: repeat(var(--cluster-columns), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--tile-gap); }
 .metro-tile {
-  --press-angle: 6deg;
+  --press-angle: 4deg;
+  /* Scale text by its role across templates, using the available grid cell size. */
+  --tile-font-hero: clamp(21px, calc(var(--type-unit, 80px) * .49), 62px);
+  --tile-font-value: clamp(15px, calc(var(--type-unit, 80px) * .35), 46px);
+  --tile-font-secondary-value: clamp(15px, calc(var(--type-unit, 80px) * .25), 34px);
+  --tile-font-compact-value: clamp(11px, calc(var(--type-unit, 80px) * .20), 27px);
+  --tile-font-title: clamp(11px, calc(var(--type-unit, 80px) * .17), 23px);
+  --tile-font-label: clamp(10px, calc(var(--type-unit, 80px) * .135), 18px);
+  --tile-font-meta: clamp(9px, calc(var(--type-unit, 80px) * .11), 14px);
+  --tile-glyph-main: clamp(15px, calc(var(--type-unit, 80px) * .4), 52px);
+  --tile-glyph-supporting: clamp(14px, calc(var(--type-unit, 80px) * .27), 34px);
+  --tile-glyph-compact: clamp(10px, calc(var(--type-unit, 80px) * .16), 22px);
   position: relative;
   isolation: isolate;
   min-width: 0;
   min-height: 0;
   padding: var(--tile-pad, 12px);
-  /* Slightly translucent: the Start background photo glows through, WP8.1 style. */
-  background: color-mix(in srgb, var(--tile-background, var(--accent, #0067b7)) 92%, transparent);
+  background-color: var(--tile-background, var(--accent, #0067b7));
   color: var(--tile-color, #fff);
+  --tile-secondary: rgba(255, 255, 255, .93);
   user-select: none;
   -webkit-touch-callout: none;
-  animation: start-tile-in 300ms var(--motion-out, ease-out) var(--tile-delay) backwards;
-  transition: transform 210ms var(--motion-out, ease-out), filter 140ms var(--motion-out, ease-out);
+  animation: start-tile-in 230ms var(--motion-out, ease-out) var(--tile-delay) backwards;
+  transition: transform 170ms var(--motion-out, ease-out);
 }
-/* Windows 8 Start tiles answered the mouse with a subtle tint; touch devices skip it. */
-@media (hover: hover) and (pointer: fine) {
-  .metro-tile:hover { filter: brightness(1.06); }
-  .metro-tile:active { filter: none; }
-}
-/* Background hues carry white text: all pair ≥ 4.5:1 and adjacent rotation pairs pass CVD checks. */
-.metro-tile[data-tone='accent'] { --tile-background: var(--accent, #0067b7); }
-.metro-tile[data-tone='emerald'] { --tile-background: #107c41; }
-.metro-tile[data-tone='violet'] { --tile-background: var(--accent-secondary, #68298d); --tile-back-background: #7a319e; }
-.metro-tile[data-tone='petrol'] { --tile-background: #0e7490; }
-.metro-tile[data-tone='crimson'] { --tile-background: #a20025; }
-.metro-tile[data-tone='orange'] { --tile-background: #c2410c; }
-.metro-tile[data-tone='magenta'] { --tile-background: #9c1b5e; --tile-back-background: #b3256d; }
-.metro-tile[data-wide='true'] { --press-angle: 4deg; }
+/* Flat, opaque color by default. A flip tile paints only on its moving faces. */
+.metro-tile:where(:has(.flip-viewport[data-full-tile='true'])) { padding: 0; background: none; }
+.metro-tile:where([data-tone='accent']) { --tile-background: var(--accent, #0067b7); }
+.metro-tile:where([data-tone='emerald']) { --tile-background: #107c41; }
+.metro-tile:where([data-tone='violet']) { --tile-background: var(--accent-secondary, #68298d); }
+.metro-tile:where([data-tone='petrol']) { --tile-background: #0e7490; }
+.metro-tile:where([data-tone='crimson']) { --tile-background: #a20025; }
+.metro-tile:where([data-tone='orange']) { --tile-background: #c2410c; }
+.metro-tile:where([data-tone='magenta']) { --tile-background: #9c1b5e; }
+.metro-tile[data-wide='true'] { --press-angle: 3deg; }
 .metro-tile[data-edge] { transition-duration: 95ms; }
 .metro-tile[data-edge='left'] { transform-origin: right center; transform: perspective(650px) rotateY(calc(-1 * var(--press-angle))); }
 .metro-tile[data-edge='right'] { transform-origin: left center; transform: perspective(650px) rotateY(var(--press-angle)); }
@@ -71,7 +87,6 @@
   z-index: 30;
   transform: translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0);
   transition: none;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, .55);
   cursor: grabbing;
   will-change: transform;
 }
@@ -79,104 +94,189 @@
 .metro-tile.tile-dragging .ticker-track { animation-play-state: paused; }
 .metro-screen[data-editing='true'] .metro-tile[data-edge]:not(.tile-dragging) { transform: none; }
 .metro-screen[data-editing='true'] .start-mosaic { touch-action: none; }
-.tile-caption { font-size: clamp(11px, calc(var(--type-unit, 80px) * .18), 23px); line-height: 1.1; font-weight: 400; letter-spacing: .01em; overflow-wrap: anywhere; }
+.tile-caption { margin: 0; font-size: var(--tile-font-title); line-height: 1.12; font-weight: 400; overflow-wrap: anywhere; }
+/* If the source wraps to another row, keep the title anchored to the bottom. */
+.tile-caption-line { min-width: 0; display: flex; flex-wrap: wrap-reverse; align-items: baseline; gap: 2px 8px; }
+.tile-caption-meta { min-width: 0; color: var(--tile-secondary); font-size: var(--tile-font-meta); line-height: 1.1; overflow-wrap: anywhere; }
+.tile-glyph { flex: none; width: var(--glyph-size, var(--tile-glyph-main)); height: auto; }
 /* Count badge, like a WP iconic tile's unread count; the caption always repeats the number in text. */
 .tile-badge {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  z-index: 3;
-  min-width: 20px;
-  height: 20px;
-  padding-inline: 5px;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: #fff;
-  color: #24292f;
-  font-size: 12px;
-  font-weight: 600;
+  top: var(--tile-pad, 12px);
+  right: var(--tile-pad, 12px);
+  color: inherit;
+  font-size: var(--tile-font-compact-value);
+  font-weight: 400;
   line-height: 1;
   pointer-events: none;
-  /* The iconic tile's count bounced when it changed; the app re-keys the badge to replay this. */
-  animation: badge-pop 420ms var(--motion-out, ease-out);
-}
-@keyframes badge-pop {
-  0% { transform: scale(.4); opacity: 0; }
-  55% { transform: scale(1.3); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
+  font-variant-numeric: tabular-nums;
 }
 
-.flip-viewport { position: absolute; inset: 0; perspective: 680px; overflow: hidden; }
-.flip-card { position: absolute; inset: 0; transform-style: preserve-3d; }
-.flip-face { position: absolute; inset: 0; backface-visibility: hidden; }
-.flip-front { background: color-mix(in srgb, var(--tile-background, var(--accent, #0067b7)) 92%, transparent); }
-.flip-back { transform: rotateX(180deg); background: color-mix(in srgb, var(--tile-back-background, var(--tile-background, var(--accent, #0067b7))) 92%, transparent); }
-.flip-card[data-live='true'] { animation: live-flip var(--flip-pace, 14s) var(--motion-out, ease-out) infinite; }
+.flip-viewport {
+  position: relative;
+  display: grid;
+  perspective: clamp(460px, 125cqw, 1400px);
+  overflow: hidden;
+}
+.flip-card { display: grid; grid-template-columns: minmax(0, 1fr); transform-style: preserve-3d; }
+.flip-face {
+  position: relative;
+  grid-area: 1 / 1;
+  min-width: 0;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.flip-viewport[data-full-tile='true'] .flip-face {
+  padding: var(--tile-pad, 12px);
+  background-color: var(--tile-background, var(--accent, #0067b7));
+}
+.flip-back { transform: rotateX(180deg); }
+.flip-card[data-live='true'] {
+  animation: live-flip 18s cubic-bezier(.44, 0, .56, 1) var(--flip-delay, 0s) infinite;
+}
 .slide-viewport { height: var(--slide-height, 50px); overflow: hidden; }
 .slide-frame { height: var(--slide-height, 50px); }
 .ticker-track[data-live='true'] { animation: live-ticker var(--slide-pace, 14s) var(--motion-out, ease-out) infinite; }
-.live-value { display: inline-block; animation: value-in 340ms var(--motion-out, ease-out) backwards; }
+[data-live-value]:not([hidden]) { display: inline-block; }
 
 @keyframes start-tile-in {
-  from { transform: perspective(850px) translateX(-22px) rotateY(-42deg); transform-origin: 8% 50%; opacity: .16; }
-  to { transform: none; transform-origin: 8% 50%; opacity: 1; }
+  from { transform: translate3d(-10px, 0, 0) perspective(1000px) rotateY(-11deg); opacity: .45; }
+  to { transform: none; opacity: 1; }
 }
-@keyframes value-in { from { transform: translateY(24%); opacity: .5; } to { transform: none; opacity: 1; } }
 @keyframes live-flip {
-  0%, 15% { transform: rotateX(0deg); }
-  20%, 42% { transform: rotateX(-180deg); }
-  47%, 100% { transform: rotateX(-360deg); }
+  /* At 18s, each turn takes 360ms. The back stays flat for 4.5s. */
+  0%, 34% { transform: rotateX(0deg); }
+  36%, 61% { transform: rotateX(-180deg); }
+  63%, 100% { transform: rotateX(-360deg); }
 }
 @keyframes live-ticker {
   0%, 34% { transform: translateY(0); }
   39%, 69% { transform: translateY(calc(-1 * var(--slide-height, 50px))); }
   74%, 100% { transform: translateY(calc(-2 * var(--slide-height, 50px))); }
 }
-.metro-screen[data-paused='true'] :is(.flip-card, .ticker-track) { animation: none; }
+/* Rest on readable content instead of holding a tile edge-on or between ticker rows. */
+.metro-screen:is([data-paused='true'], [data-editing='true']) :is(.flip-card, .ticker-track) { animation: none; }
+/* Override any readout transition that was in flight when motion stopped. */
+.metro-screen:is([data-paused='true'], [data-editing='true']) [data-live-value] { translate: none !important; opacity: 1 !important; }
 
-@media (max-width: 579px) and (min-height: 700px) and (max-aspect-ratio: 3/5) {
+/* Keep square cells on tall phones and use the available height on shorter screens. */
+@media (max-width: 579px) {
   .start-wall { --columns: 4; --target-rows: 11; }
+  .start-mosaic { --tile-row: min(var(--unit), max(var(--min-tile-row), var(--row-budget))); }
   .start-mosaic > [data-tile-item] {
     grid-column: span min(var(--columns), var(--tile-compact-columns));
     grid-row: span var(--tile-compact-rows);
   }
   .tile-cluster { grid-template-columns: repeat(var(--cluster-compact-columns), minmax(0, 1fr)); }
 }
+@media (max-width: 579px) and (max-height: 760px) {
+  .start-mosaic { --tile-pad: clamp(5px, calc(var(--type-unit) * .1), 8px); }
+}
+@media (orientation: landscape) {
+  .metro-screen { overflow: auto hidden; touch-action: pan-x pinch-zoom; }
+  /* Four grid tracks leave room for two rows of standard tiles. */
+  .start-wall { --target-rows: 4; max-height: calc(100dvh - var(--inset-start) - var(--inset-end)); overflow: visible clip; }
+  .start-mosaic {
+    width: max-content;
+    --tile-row: max(0px, var(--row-budget));
+    grid-template: repeat(var(--target-rows), var(--tile-row)) / none;
+    grid-auto-columns: var(--unit);
+    grid-auto-flow: column;
+  }
+  .start-mosaic[data-packing='dense'] { grid-auto-flow: column dense; }
+  .start-mosaic > [data-tile-item] {
+    grid-column: span min(var(--columns), var(--tile-columns));
+    grid-row: span min(var(--target-rows), var(--tile-rows));
+    overflow: clip;
+  }
+}
 @media (min-width: 730px) and (orientation: landscape) {
-  .start-wall { --columns: 8; --target-rows: 6; --tile-gap: 7px; }
+  .start-wall { --columns: 10; }
 }
 @media (min-width: 640px) and (min-aspect-ratio: 17/10) {
-  .start-wall { --columns: 12; --target-rows: 4; --tile-gap: 6px; }
+  .start-wall { --columns: 12; }
+}
+@media (min-width: 730px) and (min-height: 570px) and (orientation: landscape) {
+  .start-wall { --columns: 8; }
+}
+@media (orientation: landscape) and (max-height: 300px) {
+  .start-mosaic { grid-auto-columns: max(72px, var(--unit)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .metro-tile, .live-value, .flip-card[data-live], .ticker-track[data-live] { animation: none; transition: none; }
+  .metro-tile, .flip-card[data-live='true'], .ticker-track[data-live='true'] { animation: none; transition: none; }
+  [data-live-value] { translate: none !important; opacity: 1 !important; }
   .motion-toggle { display: none; }
 }
 @media print, (forced-colors: active) { .metro-tile { border: 1px solid CanvasText; } }
 
-/* Live-stat tile content (MetroStat). */
-.metric-tile { overflow: hidden; }
-.metric-content { min-height: 100%; }
-.metric-footer { display: flex; justify-content: space-between; align-items: end; gap: 4px; position: absolute; inset: auto var(--tile-pad) var(--tile-pad); }
-.metric-footer .tile-caption { pointer-events: none; }
-.metric-footer .motion-toggle { color: #fff; }
-.metric-content .flip-face {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  padding: 4px var(--tile-pad) calc(var(--tile-pad) + clamp(12px, calc(var(--type-unit) * .19), 24px));
+/* Both headline faces share the same lower caption band. The pause button is not animated. */
+.metric-content { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+.metric-content .flip-face { display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 5px; }
+.metric-content[data-controls='true'] .metric-caption { padding-inline-end: 28px; }
+.tile-motion-controls { position: absolute; right: var(--tile-pad, 12px); bottom: var(--tile-pad, 12px); }
+.tile-motion-controls .motion-toggle { color: var(--tile-color, #fff); }
+.metric-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 4px clamp(8px, calc(var(--type-unit, 80px) * .17), 24px);
   text-align: center;
 }
-.metric-content .flip-back { align-items: flex-start; text-align: left; }
-.metric-content .flip-face svg { width: clamp(18px, calc(var(--type-unit) * .45), 56px); height: auto; }
-.metric-content .flip-back svg { width: clamp(15px, calc(var(--type-unit) * .27), 37px); }
-.metric-content .flip-face strong { font-size: clamp(21px, calc(var(--type-unit) * .55), 70px); line-height: 1; letter-spacing: -.03em; font-weight: 200; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.metric-content .flip-face small { font-size: .48em; }
-.metric-content .flip-face > span { font-size: clamp(8px, calc(var(--type-unit) * .12), 15px); line-height: 1.1; color: rgba(255, 255, 255, .8); }
-.metric-content .flip-face .notice-date { margin-top: 2px; }
-.stat-tile { padding: clamp(3px, calc(var(--type-unit) * .065), 9px); }
-.stat-content { height: 100%; display: grid; place-content: center; justify-items: center; gap: clamp(2px, calc(var(--type-unit) * .04), 5px); }
-.stat-content svg { width: clamp(13px, calc(var(--type-unit) * .27), 37px); height: auto; }
-.stat-content strong { font-size: clamp(10px, calc(var(--type-unit) * .21), 28px); font-weight: 400; letter-spacing: -.02em; line-height: 1.05; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.flip-back .metric-readout { --glyph-size: var(--tile-glyph-supporting); justify-content: flex-start; text-align: start; }
+/* Keep the number and period together when they move beside the icon. */
+.metric-reading {
+  flex: 0 1 min(100%, max(134px, calc(var(--type-unit, 80px) * 2)));
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.metric-reading:only-child { flex-basis: 100%; }
+.metric-reading strong { font-size: var(--tile-font-hero); line-height: 1; letter-spacing: -.025em; font-weight: 200; font-variant-numeric: tabular-nums; }
+.metric-reading :is(small, span) { font-size: var(--tile-font-label); }
+.metric-reading > span { line-height: 1.12; color: var(--tile-secondary); }
+.stat-tile { padding: clamp(3px, calc(var(--type-unit, 80px) * .07), 10px); }
+.stat-content { height: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(2px, calc(var(--type-unit, 80px) * .035), 5px); text-align: center; }
+.stat-value { font-size: var(--tile-font-compact-value); font-weight: 400; letter-spacing: -.02em; line-height: 1.04; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-value small { font-size: var(--tile-font-meta); }
+.stat-caption {
+  --glyph-size: var(--tile-glyph-compact);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 2lh;
+  font-size: var(--tile-font-meta);
+  line-height: 1.15;
+  color: var(--tile-secondary);
+}
+.stat-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.photo-tile { padding: 0; }
+.photo-content, .photo-film { position: absolute; inset: 0; margin: 0; }
+.photo-content { display: grid; place-items: center; overflow: clip; }
+.photo-film { overflow: clip; }
+.photo-image { position: absolute; top: 50%; left: 50%; translate: -50% -50%; max-width: none; }
+.photo-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: max(16px, var(--tile-pad, 12px)) var(--tile-pad, 12px) var(--tile-pad, 12px);
+  background: linear-gradient(transparent, rgb(0 0 0 / .76) var(--tile-font-title));
+}
+.photo-content[data-controls='true'] .photo-caption { padding-inline-end: calc(var(--tile-pad, 12px) + 32px); }
+.photo-content .tile-motion-controls { background: rgb(0 0 0 / .62); }
+.photo-content .tile-motion-controls .motion-toggle { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .photo-content[data-controls='true'] .photo-caption { padding-inline-end: var(--tile-pad, 12px); } }
 
 /* Windows Phone's sliding-dots progress indicator. */
 .wp-progress-wrap { display: grid; justify-items: center; gap: 12px; padding-block: 22px; }
@@ -191,21 +291,21 @@
   48%, 60% { transform: translateX(12px); }
   92%, 100% { transform: translateX(-12px); }
 }
-/* Windows Phone 8.1 Start background: photo behind the tiles, scrolling at half speed. */
-.start-backdrop {
-  position: fixed;
-  inset: -32vh 0;
-  z-index: -1;
-  background: #000 center / cover no-repeat;
-  opacity: 0;
-  transition: opacity .5s ease;
-  will-change: transform;
+/* The optional Start photo is revealed by eligible tiles, never the gutters. */
+.metro-screen[data-wallpaper='true'] .metro-tile[data-photo-tile='true'] {
+  --photo-position: calc(var(--photo-x) - var(--photo-tile-x) + var(--photo-scroll-x, 0px))
+    calc(var(--photo-y) - var(--photo-tile-y) + var(--photo-scroll-y, 0px));
 }
-.start-backdrop[data-loaded='true'] { opacity: 1; animation: backdrop-drift 160s ease-in-out infinite; }
-/* A photo Start background drifted almost imperceptibly, like a very slow pan on the phone. */
-@keyframes backdrop-drift { 0%, 100% { background-position: 50% 50%; } 50% { background-position: 44% 56%; } }
-/* A scrim keeps tile text readable over any photo, the way the phone darkened it. */
-.start-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.34) 45%, rgba(0,0,0,.6)); }
+.metro-screen[data-wallpaper='true'] :is(
+  .metro-tile[data-photo-tile='true']:not(:has(.flip-viewport[data-full-tile='true'])),
+  .metro-tile[data-photo-tile='true'] .flip-viewport[data-full-tile='true'] .flip-face
+) {
+  /* Keep even white photo highlights dark enough for secondary and warning text. */
+  background-image: linear-gradient(rgb(0 0 0 / .61), rgb(0 0 0 / .61)), var(--start-photo), linear-gradient(#000, #000);
+  background-size: 100% 100%, var(--photo-size), 100% 100%;
+  background-position: center, var(--photo-position), center;
+  background-repeat: no-repeat;
+}
 
 /* The app bar that slides up while rearranging the Start screen. */
 .start-appbar {
@@ -218,8 +318,8 @@
   align-items: center;
   gap: clamp(6px, 2vw, 18px);
   padding: 8px max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right)) calc(8px + max(6px, env(safe-area-inset-bottom))) max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-left));
-  background: rgba(21, 22, 26, .97);
-  border-top: 1px solid rgba(255, 255, 255, .07);
+  background: #1f1f1f;
+  border-top: 1px solid #383838;
   animation: appbar-up 240ms var(--motion-out, ease-out);
 }
 @keyframes appbar-up { from { transform: translateY(100%); } to { transform: none; } }
@@ -236,9 +336,8 @@
   display: flex;
   gap: 2px;
   padding: 10px 6px;
-  background: rgba(21, 22, 26, .97);
-  border: 1px solid rgba(255, 255, 255, .08);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+  background: #1f1f1f;
+  border: 1px solid #383838;
   animation: picker-in 180ms var(--motion-out, ease-out);
 }
 @keyframes picker-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -256,7 +355,7 @@
 .size-option[aria-checked='true'] .size-glyph { border-color: #fff; background: rgba(255, 255, 255, .22); }
 .size-option[aria-checked='true'] .size-label { color: #fff; }
 
-/* Windows Phone's "more below" hint; only rendered when the wall actually overflows. */
+/* Follow the wall's scroll axis when more tiles are outside the viewport. */
 .start-more {
   position: fixed;
   left: 50%;
@@ -268,11 +367,16 @@
   height: 24px;
   color: var(--muted, #a8a8ac);
   pointer-events: none;
-  /* Settle in, then bob gently like the phone's hint chevron. */
-  animation: start-more-in 320ms var(--motion-out, ease-out), more-bob 2.4s ease-in-out 600ms infinite;
+  animation: start-more-in 200ms var(--motion-out, ease-out);
 }
 @keyframes start-more-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes more-bob { 0%, 100% { translate: -50% 0; } 50% { translate: -50% 4px; } }
+@media (orientation: landscape) {
+  .start-more {
+    inset: 50% max(4px, calc((100vw - 1280px) / 2 + 4px), env(safe-area-inset-right)) auto auto;
+    translate: 0 -50%;
+  }
+  .start-more svg { rotate: -90deg; }
+}
 /* Windows Phone toast: one dark banner at the top, swipe up to dismiss. */
 .toast {
   position: fixed;
@@ -286,8 +390,7 @@
   padding: max(12px, env(safe-area-inset-top)) 16px 12px max(16px, env(safe-area-inset-left));
   background: #1d1d21;
   color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, .08);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  border-bottom: 1px solid #383838;
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -316,15 +419,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .start-more { animation: none; }
-  .start-backdrop { transition: none; }
-  .start-backdrop[data-loaded='true'] { animation: none; }
   .start-appbar, .size-picker { animation: none; }
   .wp-progress i { animation: none; transform: none; }
   .toast { animation: none; }
   .toast-out { transition: none; }
   .tile-pulse { animation: none; }
-  .tile-badge { animation: none; }
 }
 @media print, (forced-colors: active) {
-  .start-backdrop, .start-appbar, .toast { display: none; }
+  .start-appbar, .toast { display: none; }
+  .metro-screen[data-wallpaper='true'] :is(.metro-tile[data-photo-tile='true'], .flip-face) { background-image: none; }
 }

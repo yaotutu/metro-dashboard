@@ -2,41 +2,95 @@
 
 import { useEffect, useRef } from 'react';
 
-/**
- * Windows Phone 8.1 Start background: a photo behind the tiles that scrolls at roughly
- * half the tile speed. Replaced by putting any image at /public/start-background.*
- * or via ?bg=/path.jpg (same-origin paths only).
- */
+/** Position one optional photo across eligible tiles. The screen and its gutters stay solid. */
 export function StartBackdrop() {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const screen = ref.current?.closest<HTMLElement>('.metro-screen');
     const raw = new URLSearchParams(window.location.search).get('bg');
-    const url = raw && /^\/[^\u0000-\u001f]*$/.test(raw) ? raw : '/start-background.svg';
-    el.style.backgroundImage = `url("${url}")`;
-    const image = new Image();
-    image.onload = () => el.setAttribute('data-loaded', 'true');
-    image.src = url;
+    if (!screen || !raw?.startsWith('/')) return;
+    let url: URL;
+    try { url = new URL(raw, window.location.href); } catch { return; }
+    if (url.origin !== window.location.origin) return;
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const image = new Image();
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const selector = '.metro-tile[data-photo-tile="true"]';
+    const landscape = window.matchMedia('(orientation: landscape)');
+    let overscanX = 0;
+    let overscanY = 0;
     let frame = 0;
-    const update = () => {
+    let tiles: HTMLElement[] = [];
+
+    const positionPhoto = () => {
       frame = 0;
-      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      const drift = Math.min(window.scrollY * 0.45, maxScroll * 0.45);
-      el.style.transform = `translate3d(0, ${-drift}px, 0)`;
+      const x = Math.max(0, screen.scrollLeft);
+      const y = Math.max(0, screen.scrollTop);
+      const fraction = reduced.matches ? 0 : .45;
+      screen.style.setProperty('--photo-scroll-x', `${x - Math.min(x * fraction, overscanX)}px`);
+      screen.style.setProperty('--photo-scroll-y', `${y - Math.min(y * fraction, overscanY)}px`);
     };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(positionPhoto); };
+    const measure = () => {
+      if (!image.naturalWidth || !image.naturalHeight) return;
+      const w = screen.clientWidth;
+      const h = screen.clientHeight;
+      const scale = Math.max((landscape.matches ? w * 1.5 : w) / image.naturalWidth,
+        (landscape.matches ? h : h * 1.5) / image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      overscanX = (width - w) / 2;
+      overscanY = (height - h) / 2;
+      screen.style.setProperty('--photo-size', `${width}px ${height}px`);
+      screen.style.setProperty('--photo-x', `${-overscanX}px`);
+      screen.style.setProperty('--photo-y', `${-overscanY}px`);
+      for (const tile of tiles) {
+        // Measure from the scroll viewport's origin in untransformed layout coordinates.
+        let x = 0, y = 0;
+        for (let node: HTMLElement | null = tile; node && node !== screen; node = node.offsetParent as HTMLElement | null) {
+          x += node.offsetLeft;
+          y += node.offsetTop;
+        }
+        tile.style.setProperty('--photo-tile-x', `${x}px`);
+        tile.style.setProperty('--photo-tile-y', `${y}px`);
+      }
+      onScroll();
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const resize = new ResizeObserver(measure);
+    const observeTiles = () => {
+      const next = [...screen.querySelectorAll<HTMLElement>(selector)];
+      if (next.length === tiles.length && next.every((tile, index) => tile === tiles[index])) return;
+      for (const tile of tiles) resize.unobserve(tile);
+      tiles = next;
+      for (const tile of tiles) resize.observe(tile);
+      measure();
+    };
+    const mutations = new MutationObserver(observeTiles);
+    image.onload = () => {
+      screen.style.setProperty('--start-photo', `url(${JSON.stringify(url.href)})`);
+      resize.observe(screen);
+      mutations.observe(screen, { subtree: true, childList: true });
+      observeTiles();
+      measure();
+      screen.dataset.wallpaper = 'true';
+      window.addEventListener('resize', measure);
+      screen.addEventListener('scroll', onScroll, { passive: true });
+      reduced.addEventListener('change', onScroll);
+    };
+    image.src = url.href;
+
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      image.onload = null;
+      resize.disconnect();
+      mutations.disconnect();
       if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('resize', measure);
+      screen.removeEventListener('scroll', onScroll);
+      reduced.removeEventListener('change', onScroll);
+      delete screen.dataset.wallpaper;
     };
   }, []);
 
-  return <div className="start-backdrop" ref={ref} aria-hidden="true" />;
+  return <span ref={ref} hidden />;
 }

@@ -5,6 +5,10 @@
 （这是硬约束，抽包时整目录拷走即可）。样式在 `metro.css`，主题只通过 CSS 变量传入：
 `--accent`、`--accent-secondary`、`--motion-out`、`--ink`、`--muted`（均有回退值）。
 
+`.metro-tile` 按网格单元尺寸提供统一字号。`--tile-font-title` 用于磁贴名称和详情标题，`--tile-font-label` 用于周期、单位和说明，`--tile-font-meta` 用于来源与辅助信息。数值按主读数、并列读数、次要读数和小砖读数使用 `--tile-font-hero`、`--tile-font-value`、`--tile-font-secondary-value` 和 `--tile-font-compact-value`。
+
+`.tile-caption-line` 让名称和来源共用基线，空间不足时把来源排到名称上方。`.tile-glyph` 使用主图标尺寸，模板可通过 `--glyph-size` 选用辅助或小砖图标尺寸。主网格和磁贴组共用随视口宽度变化的 4–7px 间距。
+
 ## 分层约定
 
 - **库层（本目录）**：磁贴外壳、网格、动效、编辑模式、通知、进度——所有"Windows Phone 的东西"。
@@ -16,32 +20,38 @@
 
 | 导出 | 作用 |
 | --- | --- |
-| `MetroStart` | 开始屏幕编排器：视差背景、级联入场、长按/右键编辑模式、拖拽重排 + FLIP、尺寸选择器、底部"更多"箭头、回页重播。props：`entries` / `storageKey` / `packing` / `title` / `paused` / `status` / `empty` / `children(entry, order)` |
-| `Tile`、`TileGrid`、`TileCluster` | 磁贴外壳与网格；`Tile` 接 `span`/`tone`/`order`/`id`（编辑模式按 `id` 寻址） |
+| `MetroStart` | 开始屏幕编排器：视差背景、级联入场、长按/右键编辑模式、拖拽重排 + FLIP、尺寸选择器、随屏幕方向变化的“更多”箭头、回页重播。props：`entries` / `storageKey` / `packing` / `title` / `paused` / `status` / `empty` / `children(entry, order)` |
+| `Tile`、`TileGrid`、`TileCluster` | 磁贴外壳与网格；`Tile` 接 `span`/`tone`/`order`/`id`；`wallpaper` 可覆盖是否透出可选壁纸（默认主题色磁贴开启） |
 | `MetroStat` | 通用数值磁贴内容（图标型或大数字型，可带第二翻面），传数据即显示 |
-| `FlipFaces`、`SlideFaces` | 翻面 / 滚动双面动效，`pace` 控制各自节奏 |
+| `MetroPhoto` | 全幅照片内容，小砖静态封面，中砖和宽砖可轮播。应用层提供已解析的图片路径和实际 `span` |
+| `LiveValue` | 为读数保留同一个元素，显示值变化时播放 220 毫秒的局部过渡 |
+| `FlipFaces`、`SlideFaces` | 翻面 / 滚动双面动效；`FlipFaces fullTile` 由两张等大的面负责上色，`SlideFaces pace` 可配置滚动周期 |
 | `TileGlyph`、`tileSizes`、`tileTones`、`isSameSpan` | 图标注册表、尺寸/色相预设、span 比较 |
-| `EditAppBar`、`ToastStack`、`WpProgress`、`StartBackdrop` | 编辑应用栏、通知横幅、五点进度、视差背景（`MetroStart` 已内置后两者，也可单独用） |
+| `EditAppBar`、`ToastStack`、`WpProgress`、`StartBackdrop` | 编辑应用栏、通知横幅、五点进度、仅显示在兼容磁贴内的可选壁纸（`MetroStart` 内置 `StartBackdrop`） |
 | `useMetroLayout`、`applyLayout`、`moveId`、`loadSaved` | 排列持久化（顺序 + 尺寸，localStorage 按键隔离，尺寸覆盖必须是该磁贴 `sizeOptions` 里有的） |
 | `ToastEvent` 等类型 | 通知/条目/尺寸的词汇表 |
 
 ## 尺寸与动效的适配（对齐 WP 开发文档的三套磁贴模板）
 
 `tileSizes`：`small`(1×1)、`square`(2×2)、`tall`(2×4)、`wide`(4×2)、`large`(4×4)、`xl`(6×4)。
-超出当前列数自动收窄。真机规则照搬：
+超出当前列数自动收窄。大数值砖在横向空间足够时把图标放到读数旁边，空间紧凑时改为上下排列。统计小砖给读数单独留一行，图标与标签放在下方，标签最多显示两行。
 
 | 场景 / 尺寸 | 动效 | 库内实现 |
 | --- | --- | --- |
-| 小砖（Iconic 模板） | 静态值 + 计数徽标；徽标变化时弹跳（真机 iconic 计数更新会弹） | `MetroStat variant="iconic"` + `.tile-badge` 的 `badge-pop`（内容方按值 re-key 触发） |
-| 中 / 宽 / 高 / 大（Flip 模板） | 绕横轴 180° 翻到背面，各磁贴节奏错开 | `FlipFaces`（配 `pace`） |
-| 宽 / 大的信息流（Cycle 模板） | 垂直滚动轮换两面（真机 cycle 的 peek 滑动） | `SlideFaces` |
-| 任意尺寸改尺寸 | 弹性形变穿过新尺寸（squash & stretch + 回弹） | `MetroStart` 改尺寸时的 scale FLIP |
-| 拖拽拿起 / 落位 | 拿起弹起、落位回弹 | `MetroStart` 的 pick-up pop / 落位 bounce |
+| 小砖和计数徽标 | 读数或可见计数变化时做短过渡 | `MetroStat variant="iconic"` 和 `LiveValue` |
+| 中 / 宽 / 高 / 大（Flip 模板） | 每轮 18 秒，绕横轴翻转两次，每次 360ms，背面停留 4.5 秒 | `FlipFaces`；`Tile` 按 ID 错开起始时间 |
+| 趋势简览 | 最新值和区间峰值垂直轮换 | `SlideFaces` |
+| 照片小砖 | 静态显示封面，默认使用首张可用图片 | `MetroPhoto` |
+| 照片中砖和宽砖 | 单图静态。多图每张显示约 8 秒，在裁切方向缓慢移动，随后用 250ms 淡入下一张 | `MetroPhoto` |
+| 任意尺寸改尺寸 | 从原尺寸和位置过渡到新网格 | `MetroStart` 改尺寸时的 FLIP |
+| 拖拽拿起 / 落位 | 轻微抬起，松手归位，无投影 | `MetroStart` 的拖放动效 |
 | 入场 / 回页 | 级联旋转入场（按 `order` 错峰） | `Tile` 的 `--tile-delay` + `start-tile-in` |
-| 底部"更多"箭头 | 呼吸浮动 | `more-bob` |
+| “更多”箭头 | 竖屏时提示下方磁贴，横屏时提示右侧磁贴 | `MetroStart` 单轴滚动与溢出提示 |
 | 通知 / 应用栏 | 顶部滑入横幅、底部滑出应用栏 | `ToastStack` / `EditAppBar` |
 
-全部动效尊重系统的减少动态设置。
+暂停或进入编辑模式时，翻面砖显示完整正面，趋势砖显示第一帧，照片砖保留当前照片。若正处于换图淡入阶段，照片砖显示完整的下一张。滚出可视区域或页面隐藏时也会暂停照片动效。恢复播放后，翻面按各砖的起始时间重新错峰。
+
+全部动效尊重系统的减少动态设置。样式与动效参照微软的 [Windows Phone 8.1 Live Tiles 实录](https://blogs.windows.com/devices/2014/09/23/making-live-tiles/)和[开始屏幕壁纸实录](https://blogs.windows.com/devices/2014/04/29/deep-dive-windows-phone-8-1-start-screen-backgrounds/)。
 
 ## 最小用法
 

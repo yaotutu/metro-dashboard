@@ -1,0 +1,17 @@
+{
+  "tiles": [
+    {
+      "id": "landscapes",
+      "template": "photo",
+      "title": "照片",
+      "data": {
+        "images": [
+          { "src": "/photos/example/lake.jpg", "alt": "群山倒映在湖面上" },
+          { "src": "/photos/example/desert.jpg", "alt": "夕阳照在阿曼沙丘的沙纹上" },
+          { "src": "/photos/example/lighthouse.jpg", "alt": "波特兰角灯塔立在海岸岩石上" },
+          { "src": "/photos/example/creek.jpg", "alt": "溪水从林间瀑布流下" }
+        ]
+      }
+    }
+  ]
+}

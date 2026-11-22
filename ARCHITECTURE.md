@@ -1,63 +1,54 @@
 # 架构
 
-这是一个**数据汇总仪表盘**：任何来源的数据，最终都以 Windows Phone 磁贴的形式
-显示在一面墙上。代码分四层，依赖方向单向向下：
+页面播放器和 LLM 采集器是同仓库内的两个 HTTP 服务。它们共用根目录依赖，通过 HTTP 交互。采集器复用仓库里的 Metro Manifest 类型和尺寸定义。
 
-```
-浏览器                                        本机服务端
-─────────────────────────────────────────────────────────────────
-page.tsx
-  └ useWidgetFeeds(sources)                    /api/feeds/<id>（通用路由）
-      每源独立轮询(60s)·失败保留旧数据              └ feeds/cache.ts（TTL 缓存·单飞·降级供旧）
-      └ WidgetSource.read()                       └ ServerFeed.read()（凭证只在这层）
-          fetch feed → 映射 → parseFeedWidgets()       └ adapters/（Magpie、Google、…）
-              （纯函数，校验后进墙）
-  └ DashboardWall（widgets → MetroEntry + 内容分支）
-      └ components/metro/（WP 瓷贴组件库，可独立发版）
-```
-
-## 各层职责与边界
-
-| 层 | 位置 | 职责 | 不许做的事 |
+| 服务 | 位置 | 地址 | 职责 |
 | --- | --- | --- | --- |
-| **组件库** | `src/components/metro/` | 磁贴、网格、动效、编辑模式、通知 UI | 不 import 任何业务代码（只依赖 react + lucide-react） |
-| **面板内容** | `src/components/panels/` | 各类磁贴里"画什么"（额度卡、趋势图） | 不做数据获取，只消费 widget 数据 |
-| **仪表盘编排** | `src/components/dashboard/` | 数据 → 磁贴映射、通知差分、feed 拉取 | 不写 Start 屏交互（那是 metro 的事） |
-| **widget 契约** | `src/lib/dashboard/` | DashboardWidget 类型、源注册表、payload 校验、Toast 差分 | 不持有凭证 |
-| **服务端 feed** | `src/lib/feeds/` | 每个数据源一个 ServerFeed + 缓存 | payload 必须可序列化 |
-| **平台适配器** | `src/lib/adapters/` | 把外部 API 归一为统一模型（如额度模型） | 不做 UI 决策 |
+| 页面播放器 | `src/` | `0.0.0.0:17342` | 读取源配置、代理上游、按 Metro Manifest 渲染磁贴墙 |
+| LLM 采集器 | `collector-llm/` | `127.0.0.1:17343` | 读取 Magpie / Google 额度与用量，转换成 Manifest，从 `/manifest` 提供快照 |
 
-## 缓存语义（feeds/cache.ts）
+`pnpm start` 同时启动两个服务。`pnpm start:player` 和 `pnpm start:collector` 分别启动。播放器可通过 `DASHBOARD_CONFIG` 读取另一份配置，显式的 `"sources": []` 允许空墙。采集器读取 `collector-llm/.env`，其自身的健康检查是 `/healthz`。
 
-- 快照在 TTL 内：直接返回，**不碰上游**；
-- 过期且有旧快照：先返回旧数据，后台单飞刷新——观看者永远不等待，
-  上游每个 TTL 至多被读一次（多少人看都一样）；
-- 刷新失败：继续供旧数据并标记 `degraded: true`（客户端据此提示"保留上次数据"）；
-- 从未成功过：路由回 503。
+```text
+浏览器                  播放器服务端                   配置中的数据源
+  ├── /api/sources ────→ 展示策略 ← dashboard.config.json
+  ├── /api/feed/<id> ──→ JSON 代理 ────────────────────→ 采集器 /manifest 或任意 JSON 源
+  ├── /api/module/<id> → ES 模块代理 ──────────────────→ 已登记的模块源
+  └── /photos/... ─────→ public/photos/ 中的静态图片
+```
 
-## 接入一种新数据（端到端）
+播放器服务端解析登记的 URL，`127.0.0.1` 指向播放器所在机器，`/examples/...` 通过播放器自己的监听地址读取。源列表响应只包含应用 ID、格式和展示策略。浏览器使用同源接口，业务服务向播放器开放 HTTP 即可。JS 模块只用于可信、自包含的数据计算，模块体在浏览器中执行，业务数据获取放在服务端。
 
-1. **服务端**：`src/lib/feeds/` 建一个 `ServerFeed`（有凭证就放这层，读环境变量），
-   在 `feeds/index.ts` 注册一行 → 立即获得 `GET /api/feeds/<id>` + 缓存 + 降级。
-2. **映射**：`src/lib/dashboard/` 写一个纯函数把 payload 变成 `DashboardWidget[]`
-   （尺寸用 `tileSizes`，色相用 `tileTones`），套上 `parseFeedWidgets()` 校验。
-3. **注册源**：`sources.ts` 加一个 `WidgetSource`（声明 `refreshMs`），完事——
-   磁贴、编辑模式、通知、持久化全部自动生效。
+## 业务接入
 
-已有面板类型：`quota` / `metric` / `metric-group` / `trend` / `notice`；
-不够就在 `widgets.ts` 加 kind + `DashboardWall` 加渲染分支（用 `panels/` 里的组件组合）。
+业务服务提供 HTTP JSON。墙的组成在 `dashboard.config.json` 中登记。
+
+- `mode: "page"` 定义墙的基底。配置只包含自己的整页源时，该源决定整面墙的磁贴。
+- `mode: "tile"` 在基底之后追加该应用提供的磁贴，也是省略 `mode` 时的默认值。
+- `app` 是平台登记的稳定应用 ID。浏览器将其作为磁贴 ID 的前缀，应用的 URL 变更后仍能识别保存的布局。`quota` 保留历史 ID。
+- `name`、`tone`、`size` 设定应用的显示名、色相和默认尺寸。模板支持哪些尺寸，由代码目录定义。
+
+仓库自带配置将本机采集器登记为整页源，将照片示例追加为磁贴源。配置按文件修改时间热加载，页面每分钟或重新可见时读一次源列表。无效编辑沿用上一份有效配置。首次读取时没有有效配置则回退到本机采集器。
+
+## Metro Manifest 协议（v1）
+
+业务方通常返回 App payload，例如 `{ tiles: [{ id, template, data }] }`。模板目录 `src/lib/protocol/templates.ts` 提供 `gauge`、`stat`、`stats`、`chart`、`note`、`photo`，并用登记的应用策略补全视觉。Agent 可使用 `.claude/skills/metro-tiles/SKILL.md` 选择瓷砖和动画。`public/examples/nas-app.json` 是 App payload 示例。
+
+需要完整控制时，可直接提供 Manifest。
+
+```ts
+{ version: 1, title?: string, refreshMs?: number,
+  tiles: [{ id, span, tone?, sizeOptions?, content }] }
+```
+
+`span` 支持命名尺寸或 `{ columns, rows, compact? }`，`content` 支持 `value`、`meters`、`cluster`、`chart`、`text`、`photo`。两种接入方式的照片共用同一套校验。浏览器从播放器的 `/photos/` 读取图片，馈送只携带路径和替代文字。`parseManifest()` 校验字段并丢弃无效磁贴，每个源最多 60 块。`refreshMs` 支持 5 秒到 1 小时，默认 1 分钟。`public/examples/hello-manifest.js` 展示可信 ES 模块源的格式。
+
+## 缓存和刷新
+
+- 播放器每个源缓存 5 秒。同一进程内的并发读共享上游请求。过期后刷新失败时，JSON 接口返回上一次成功的快照并标记 `degraded`，页面保留已显示的磁贴。没有可用快照时返回 503。
+- 采集器独立缓存 30 秒，已有快照时在后台刷新。Magpie / Google 的凭证和适配器都在采集器进程。
+- 浏览器按源轮询，隐藏时暂停。相同的数据跳过 React 状态更新，有变化时按磁贴 ID 复用未变的对象。通知只对更新后的数据做差分。
 
 ## 验证
 
-```bash
-pnpm verify   # lint + typecheck + 单元测试 + 构建
-```
-
-- 单元测试：`tests/`（布局纯逻辑、尺寸档位、通知差分、payload 校验、数据源映射）
-- 浏览器回归：无头 Chrome harness（六视口、编辑模式全旅程、动效与视差断言）
-
-## 约定
-
-- 端口固定 `0.0.0.0:17342`，单实例，重启规则见 `AGENTS.md`；
-- 页面无鉴权（局域网可见），一切凭证只存在于服务端 feed/adapter 层；
-- 磁贴布局持久化键 `dashboard.start.layout.v1`（localStorage），改动需迁移。
+`pnpm verify` 运行 lint、类型检查、单测和生产构建。生产服务的端口与重启规则见 [AGENTS.md](./AGENTS.md)。布局保存在浏览器的 `dashboard.start.layout.v1` 键下。页面可供局域网内设备直接访问。

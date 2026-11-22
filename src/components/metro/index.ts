@@ -4,13 +4,15 @@
  * See ./README.md for the API and the extraction path to a standalone package.
  */
 export { MetroStart } from './MetroStart';
+export { MetroPhoto } from './MetroPhoto';
 export { MetroStat } from './MetroStat';
-export type { MetroStatData, MetroStatFace } from './types';
+export type { MetroPhotoImage, MetroStatData, MetroStatFace } from './types';
 export { EditAppBar } from './EditAppBar';
 export { StartBackdrop } from './StartBackdrop';
 export { Tile } from './Tile';
 export { TileCluster, TileGrid, tileSpanStyle } from './TileGrid';
 export { FlipFaces, SlideFaces } from './TileMotion';
+export { LiveValue } from './LiveValue';
 export { TileGlyph } from './TileGlyph';
 export { TileEditContext, useTileEditing } from './TileEditContext';
 export { ToastStack } from './ToastBanner';

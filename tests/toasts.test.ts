@@ -1,50 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { diffToastEvents } from '../src/lib/dashboard/toasts';
-import type { DashboardWidget, QuotaWidget } from '../src/lib/dashboard/widgets';
+import { EXHAUSTED_THRESHOLD, LOW_THRESHOLD, diffToastEvents } from '../src/lib/dashboard/toasts';
+import type { TileSpec } from '../src/lib/protocol/manifest';
 
-const account = (fraction: number): QuotaWidget => ({
-  kind: 'quota', id: 'magpie:quota:main', span: { columns: 2, rows: 2 }, tone: 'accent',
-  title: 'Codex', source: 'Magpie', icon: 'bird',
-  windows: [{ id: 'w0', label: '7 天', remainingFraction: fraction }],
+const span = { columns: 2, rows: 2 };
+const meters = (id: string, value: number, lowAt?: number): TileSpec => ({
+  id, span,
+  content: { block: 'meters', title: '账号', source: '平台', icon: 'bird', items: [{ id: 'w', label: '7 天', value, ...(lowAt != null ? { lowAt } : {}), resetsAt: '2026-11-22T00:00:00Z' }] },
 });
-const metric: DashboardWidget = {
-  kind: 'metric', id: 'm', span: { columns: 2, rows: 2 }, title: '调用', primary: { value: '1' },
-};
-
-test('crossing into low quota raises one toast with the tile as its target', () => {
-  const [event] = diffToastEvents([account(.57)], [account(.23)]);
-  assert.equal(event.id, 'low:magpie:quota:main#w0');
-  assert.equal(event.title, 'Codex');
-  assert.equal(event.icon, 'bird');
-  assert.equal(event.tileId, 'magpie:quota:main');
-  assert.match(event.text, /7 天余量 23%/);
+const values = (id: string): TileSpec => ({
+  id, span, content: { block: 'value', value: '42', caption: id },
 });
 
-test('a deep drop reports exhaustion instead of the low notice', () => {
-  const events = diffToastEvents([account(.3)], [account(.01)]);
+test('a meter crossing into low raises one toast, once per crossing', () => {
+  const events = diffToastEvents([meters('a', .57)], [meters('a', .2)]);
   assert.equal(events.length, 1);
-  assert.equal(events[0].id, 'exhausted:magpie:quota:main#w0');
-  assert.match(events[0].text, /已耗尽/);
+  assert.equal(events[0].icon, 'bird');
+  assert.equal(events[0].tileId, 'a');
+  assert.ok(events[0].text.includes('余量偏低'));
+  // Steady low stays quiet; recovery and re-crossing raises again.
+  assert.equal(diffToastEvents([meters('a', .2)], [meters('a', .19)]).length, 0);
+  assert.equal(diffToastEvents([meters('a', .2)], [meters('a', .8)]).length, 0);
+  assert.equal(diffToastEvents([meters('a', .8)], [meters('a', .1)]).length, 1);
 });
 
-test('steady states and small wiggles inside low stay quiet', () => {
-  assert.deepEqual(diffToastEvents([account(.23)], [account(.2)]), []);
-  assert.deepEqual(diffToastEvents([account(.57)], [account(.8)]), []);
-  // First appearance and disappearance never fire.
-  assert.deepEqual(diffToastEvents([], [account(.1)]), []);
-  assert.deepEqual(diffToastEvents([account(.1)], []), []);
+test('exhausted beats low on a deep drop', () => {
+  const events = diffToastEvents([meters('a', .57)], [meters('a', EXHAUSTED_THRESHOLD / 2)]);
+  assert.equal(events.length, 1);
+  assert.ok(events[0].text.includes('已耗尽'));
 });
 
-test('a window that recovers and drops again raises a second toast', () => {
-  const first = diffToastEvents([account(.57)], [account(.2)]);
-  const recovered = diffToastEvents([account(.2)], [account(.8)]);
-  const second = diffToastEvents([account(.8)], [account(.24)]);
-  assert.equal(first.length, 1);
-  assert.deepEqual(recovered, []);
-  assert.equal(second.length, 1);
+test('each meter item carries its own threshold from the manifest', () => {
+  const events = diffToastEvents([meters('a', .7, .6)], [meters('a', .55, .6)]);
+  assert.equal(events.length, 1); // below its own 0.6 bar even though above the default 0.25
+  assert.equal(diffToastEvents([meters('a', .5, .6)], [meters('a', .55, .6)]).length, 0); // already below its own bar
+  assert.equal(diffToastEvents([meters('a', .5, .6)], [meters('a', .7, .6)]).length, 0); // recovery stays quiet
 });
 
-test('only quota windows take part', () => {
-  assert.deepEqual(diffToastEvents([metric], [metric]), []);
+test('non-meter tiles and new tiles never toast', () => {
+  assert.equal(diffToastEvents([], [meters('new', .1)]).length, 0);
+  assert.equal(diffToastEvents([values('v')], [values('v')]).length, 0);
+});
+
+test('LOW_THRESHOLD defaults stay as documented', () => {
+  assert.equal(LOW_THRESHOLD, 0.25);
+  assert.equal(EXHAUSTED_THRESHOLD, 0.02);
 });
