@@ -1,0 +1,82 @@
+import { tileSizes, tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
+import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import type { MetroManifest, TileSpec } from '../../src/lib/protocol/manifest';
+import { quotaTiles, sizeOptions, type QuotaAccount } from '../_shared/quota';
+import { readMagpie, type UsageSummary } from './upstream';
+
+const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {
+  '费用': { tone: 'orange', icon: 'cost' },
+  '输入 tokens': { tone: 'accent', icon: 'download' },
+  '输出 tokens': { tone: 'emerald', icon: 'upload' },
+  '缓存读取': { tone: 'violet', icon: 'layers' },
+};
+const codexId = 'magpie:codex';
+const isMiniMax = (accountId: string) => /^magpie:minimax(?:-|$)/.test(accountId);
+const number = new Intl.NumberFormat('zh-CN');
+const wideChart = { columns: 6, rows: 2 };
+
+export function magpieManifest(accounts: readonly QuotaAccount[], usage: UsageSummary | null): MetroManifest {
+  const tiles = quotaTiles(accounts, {
+    id: 'magpie', name: 'Magpie', toneOffset: 0, icon: 'bird',
+    span: (account, count) => account.id === codexId
+      ? { ...tileSizes.wide, compact: tileSizes.square }
+      : count > 2 && !isMiniMax(account.id) ? tileSizes.wide : tileSizes.square,
+  });
+  if (usage) tiles.push(...usageTiles(usage));
+  return { version: 1, tiles };
+}
+
+function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
+  const points = series.filter(({ time, value }) => time && Number.isFinite(value)).map(({ time, label, value }) => {
+    const day = /^\d{4}-(\d{2})-(\d{2})/.exec(time);
+    return { id: time, label: day ? `${Number(day[1])}/${Number(day[2])}` : label || time, value };
+  });
+  const latest = points.at(-1);
+  const [first, ...rest] = stats;
+  const tiles: TileSpec[] = [];
+  if (first) tiles.push({
+    id: 'magpie:usage', span: tileSizes.square, tone: 'magenta', sizeOptions: sizeOptions(['square', 'wide']),
+    content: {
+      block: 'value', value: first.value, label: periodLabel, icon: 'activity', caption: first.label,
+      flip: latest && { value: number.format(latest.value), unit: '次', label: `${latest.label} · 最近一天`, icon: 'calendar' },
+    },
+  });
+  if (rest.length) {
+    const square = rest.length === 4;
+    tiles.push({
+      id: 'magpie:stats', span: square ? tileSizes.square : { ...tileSizes.square, compact: { columns: 4, rows: 1 } },
+      content: {
+        block: 'cluster', label: `Magpie · ${periodLabel}`, columns: 2, compactColumns: square ? 2 : 4,
+        items: rest.map(({ label, value }, index) => ({
+          id: label, title: label, value,
+          tone: statStyle[label]?.tone ?? tileTones[(3 + index) % tileTones.length],
+          icon: statStyle[label]?.icon ?? 'gauge',
+        })),
+      },
+    });
+  }
+  if (latest) tiles.push({
+    id: 'magpie:trend', span: wideChart,
+    sizeOptions: [{ id: 'wide', label: '宽', span: wideChart }, ...sizeOptions(['large', 'xl'])],
+    content: {
+      block: 'chart', title: '每日调用次数（近 14 天）', source: 'Magpie',
+      unit: '次', valueLabel: '调用次数', latestSuffix: '单日', points,
+    },
+  });
+  return tiles;
+}
+
+export default {
+  async collect({ signal }) {
+    const { accounts, usage } = await readMagpie(signal);
+    return magpieManifest(accounts, usage);
+  },
+  tilePriority({ id, content }) {
+    if (id === `magpie:quota:${codexId}`) return -40;
+    if (isMiniMax(id.replace(/^magpie:quota:/, ''))) return 10;
+    if (content.block === 'cluster' && content.items.length === 4) return -20;
+    if (content.block === 'value' || content.block === 'cluster') return 20;
+    if (content.block === 'chart') return 30;
+    return 0;
+  },
+} satisfies CollectionPlugin;

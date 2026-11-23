@@ -1,4 +1,4 @@
-import { getProxiedSource } from '@/lib/server/proxy-feed';
+import { getSourceSnapshot } from '@/lib/server/source-feed';
 
 /**
  * JS-module sources, served same-origin: the browser dynamic-imports this URL
@@ -7,7 +7,7 @@ import { getProxiedSource } from '@/lib/server/proxy-feed';
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const snapshot = await getProxiedSource(id, 'js');
+  const snapshot = await getSourceSnapshot(id, 'js');
   if (!snapshot || snapshot.degraded || typeof snapshot.payload !== 'string') {
     return Response.json({ error: 'unknown or unavailable source', id }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }

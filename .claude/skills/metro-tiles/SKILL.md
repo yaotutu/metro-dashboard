@@ -18,7 +18,7 @@ description: 把业务数据接到 Metro 仪表盘（Windows Phone 磁贴墙）�
 
 ## App payload 长什么样
 
-一个 URL（HTTP JSON，或 `.js`/`.mjs` ES 模块）返回：
+采集插件的 `collect()` 或已登记的 HTTP JSON 源返回：
 
 ```json
 {
@@ -60,14 +60,15 @@ petrol crimson orange magenta`（七种，已做色觉可分性校验）。
 
 ## 注册（平台侧登记，身份由平台发）
 
-在仓库根 `dashboard.config.json` 的 `sources` 加一条：
+新采集逻辑写在 `plugins/nas/index.ts`，默认导出 `CollectionPlugin`，由 `collect({ signal })` 返回 payload。再在仓库根 `dashboard.config.json` 的 `sources` 加一条。示例见 [README](../../../README.md#新增或修改采集源)。
 
 ```json
-{ "app": "nas", "name": "NAS 服务器", "url": "http://192.168.1.20:8080/tiles.json",
-  "mode": "tile", "tone": "petrol", "size": "wide" }
+{ "plugin": "nas", "name": "NAS 服务器", "mode": "tile", "tone": "petrol", "size": "wide" }
 ```
 
-- `app`：平台登记的应用 ID（稳定身份；URL 以后搬家，已保存的布局不丢）；
+已有 HTTP 业务源可用 `url` 替换 `plugin`，例如 `"url": "http://192.168.1.20:8080/tiles.json"`。
+
+- `app`：稳定源 ID。单插件省略时采用其目录名，分组 `plugins` 必须填写；
 - `mode`：`tile` 挂砖追加（默认）/ `page` 承包整面墙；
 - `name`：显示名（卡片标题/落款的兜底）；
 - `tone` / `size`：该应用的固定色相与默认尺寸（模板没有的尺寸会被忽略）。

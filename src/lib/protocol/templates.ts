@@ -18,7 +18,16 @@ export type AppPolicy = {
   size?: keyof typeof tileSizes;
 };
 
-/** Size picker labels, shared by the template resolver and the LLM mapping. */
+/** Apply the same presentation rules to config entries and the public source list. */
+export function parseAppPolicy({ name, tone, size }: Record<string, unknown>): AppPolicy {
+  return {
+    ...(typeof name === 'string' && name.trim() ? { name } : {}),
+    ...(typeof tone === 'string' && (tileTones as readonly string[]).includes(tone) ? { tone: tone as TileTone } : {}),
+    ...(typeof size === 'string' && Object.prototype.hasOwnProperty.call(tileSizes, size) ? { size: size as AppPolicy['size'] } : {}),
+  };
+}
+
+/** Size picker labels, shared by the template resolver and the quota plugins. */
 export const sizeLabels = { small: '小', square: '中', wide: '宽', tall: '高', large: '大', xl: '巨' } as const;
 
 export type TileTemplateId = 'gauge' | 'stat' | 'stats' | 'chart' | 'note' | 'photo';
@@ -91,6 +100,8 @@ function sizeOptionsFor(template: TileTemplate) {
 }
 
 type AppTile = { id: string; template: TileTemplateId; title?: string; icon?: TileIcon; data: Record<string, unknown> };
+
+export type AppPayload = { refreshMs?: number; tiles: readonly AppTile[] };
 
 /** Validate one untrusted app tile record. */
 function parseAppTile(v: unknown): AppTile | null {

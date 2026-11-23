@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeTiles, parseSourcesPayload, payloadToManifest } from '../src/lib/dashboard/manifests';
+import { loadManifest, mergeTiles, parseSourcesPayload, payloadToManifest } from '../src/lib/dashboard/manifests';
 import { sameJson, sameTiles } from '../src/lib/protocol/manifest';
 import type { TileSpec } from '../src/lib/protocol/manifest';
 
@@ -49,9 +49,8 @@ test('parseSourcesPayload validates what the server sent', () => {
   assert.ok(parsed.sources.every((source) => !('url' in source)));
   assert.deepEqual(parseSourcesPayload({ sources: [] }), { sources: [] });
   assert.equal(parseSourcesPayload({ sources: [{ url: '/x' }] }), null);   // no id → dropped
-  const neon = parseSourcesPayload({ sources: [{ id: 'q', tone: 'neon' }] });
-  assert.ok(neon);
-  assert.equal(neon.sources[0].tone, undefined); // unknown tone dropped
+  const invalidPolicy = parseSourcesPayload({ sources: [{ id: 'q', name: ' ', tone: 'neon', size: 'constructor' }] });
+  assert.deepEqual(invalidPolicy?.sources, [{ id: 'q', format: 'json' }]);
   assert.equal(parseSourcesPayload('junk'), null);
 });
 
@@ -71,4 +70,14 @@ test('payloadToManifest: full manifests pass through, app payloads resolve via t
   assert.ok(tile.content.block === 'text' && tile.content.source === 'NAS');
   // Neither lane → throws.
   assert.throws(() => payloadToManifest({ hello: 1 }, source), /neither/);
+});
+
+test('a degraded JSON feed still supplies its available tiles', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    degraded: true, payload: { version: 1, refreshMs: 5_000, tiles: [tile('available', 'visible')] },
+  }));
+  const result = await loadManifest({ id: 'quota' });
+  assert.equal(result.failed, true);
+  assert.equal(result.manifest.refreshMs, 5_000);
+  assert.deepEqual(result.manifest.tiles, [tile('available', 'visible')]);
 });

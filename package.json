@@ -3,27 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "concurrently -k -n player,collector -c cyan,magenta \"pnpm dev:player\" \"pnpm dev:collector\"",
-    "dev:player": "next dev -H 0.0.0.0 -p 17342",
-    "dev:collector": "tsx watch collector-llm/src/server.mts",
-    "build": "next build",
-    "start": "concurrently -k -n player,collector -c cyan,magenta \"pnpm start:player\" \"pnpm start:collector\"",
-    "start:player": "next start -H 0.0.0.0 -p 17342",
-    "start:collector": "tsx collector-llm/src/server.mts",
+    "plugins:generate": "node scripts/generate-plugins.mjs",
+    "dev": "pnpm plugins:generate && next dev -H 0.0.0.0 -p 17342",
+    "build": "pnpm plugins:generate && next build",
+    "start": "next start -H 0.0.0.0 -p 17342",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
-    "test": "dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && node --test \"$dir\"/tests/*.test.js",
+    "typecheck": "pnpm plugins:generate && tsc --noEmit",
+    "test": "pnpm plugins:generate && dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && node --test \"$dir\"/tests/*.test.js",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
-    "concurrently": "^9.2.1",
     "lucide-react": "^1.76.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-is": "19.3.0",
-    "recharts": "^3.11.0",
-    "tsx": "^4.20.0"
+    "recharts": "^3.11.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

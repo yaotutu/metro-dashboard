@@ -1,32 +1,20 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { tileSizes, tileTones } from '../../components/metro/types';
+import { MAX_SOURCES } from '../protocol/manifest';
+import { parseAppPolicy, type AppPolicy } from '../protocol/templates';
 
-/**
- * The wall's source registry, server-side: what dashboard.config.json says the
- * player should display. The client never hardcodes sources — it asks
- * /api/sources, so composing the wall (adding a service's brick, swapping in a
- * whole different page) is done by editing one file, never the client.
- */
+type SourceMode = 'page' | 'tile';
 
-/** How one source joins the wall. */
-export type SourceMode = 'page' | 'tile';
+type SourceInput =
+  | { kind: 'url'; url: string; plugins?: undefined; format: 'json' | 'js' }
+  | { kind: 'plugin'; url?: undefined; plugins: readonly string[]; format: 'json' };
 
-/** A resolved entry of dashboard.config.json. */
-export type ConfigSource = {
-  url: string;
-  /** 'page' entries form the wall's base (in listed order); 'tile' entries append bricks after them. */
+/** The server's resolved source config. Only public fields reach /api/sources. */
+export type ConfigSource = SourceInput & AppPolicy & {
+  /** 'page' entries form the base; 'tile' entries append to it. */
   mode: SourceMode;
-  /** Stable across config edits (and URL moves, when `app` is set); keeps saved arrangements working. */
+  /** Stable source ID used as the prefix for saved tile IDs. */
   id: string;
-  /** json (default) or js — an ES module returning a manifest or app payload. */
-  format: 'json' | 'js';
-  /** Display name used by app-payload tiles for titles and source labels. */
-  name?: string;
-  /** Fixed hue for this app's tiles (app payload lane); omit for the wall rotation. */
-  tone?: (typeof tileTones)[number];
-  /** Default size for this app's tiles (app payload lane); ignored when the template lacks it. */
-  size?: keyof typeof tileSizes;
 };
 
 export type DashboardConfig = {
@@ -34,11 +22,8 @@ export type DashboardConfig = {
   sources: readonly ConfigSource[];
 };
 
-export const MAX_CONFIG_SOURCES = 16;
-
-export const DEFAULT_TITLE = '大模型额度仪表盘';
-/** The LLM collector runs as its own service on this machine by default. */
-export const DEFAULT_LLM_COLLECTOR_URL = 'http://127.0.0.1:17343/manifest';
+const EMPTY_CONFIG: DashboardConfig = { title: '大模型额度仪表盘', sources: [] };
+const isPluginId = (v: unknown): v is string => typeof v === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(v);
 
 const PLAYER_ORIGIN = 'http://127.0.0.1:17342';
 
@@ -64,46 +49,47 @@ function idForUrl(url: string): string {
   return `ext${hash.toString(36)}`;
 }
 
-const defaultConfig = (): DashboardConfig => ({
-  title: DEFAULT_TITLE,
-  // Keeps the historical source id 'quota' so already-saved arrangements survive.
-  sources: [{ url: DEFAULT_LLM_COLLECTOR_URL, mode: 'page', id: 'quota', format: 'json' }],
-});
+function resolveInput({ url, plugin, plugins }: Record<string, unknown>): SourceInput | null {
+  if (plugin === undefined && plugins === undefined) {
+    if (!isSourceUrl(url)) return null;
+    const format = /\.(js|mjs)$/.test(resolveSourceUrl(url).pathname) ? 'js' : 'json';
+    return { kind: 'url', url, format };
+  }
+  if (url !== undefined || (plugin !== undefined && plugins !== undefined)) return null;
+  const ids = plugins === undefined ? [plugin] : plugins;
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_SOURCES || !ids.every(isPluginId)) return null;
+  return { kind: 'plugin', plugins: [...new Set(ids)], format: 'json' };
+}
 
 /**
  * Resolve the server's registration list. An explicit empty array configures
  * a wall with no sources. A missing or invalid list uses the supplied fallback.
  */
-export function resolveDashboardConfig(raw: unknown, fallback = defaultConfig()): DashboardConfig {
+export function resolveDashboardConfig(raw: unknown, fallback = EMPTY_CONFIG): DashboardConfig {
   if (typeof raw !== 'object' || raw === null) return fallback;
   const w = raw as Record<string, unknown>;
   if (!Array.isArray(w.sources)) return fallback;
   const title = typeof w.title === 'string' && w.title.trim() ? w.title : fallback.title;
   if (!w.sources.length) return { title, sources: [] };
 
-  const seenUrls = new Set<string>();
+  const seenInputs = new Set<string>();
   const seenIds = new Set<string>();
   const sources: ConfigSource[] = [];
   for (const entry of w.sources) {
     if (typeof entry !== 'object' || entry === null) continue;
-    const { url, mode, app, name, tone, size } = entry as Record<string, unknown>;
-    if (!isSourceUrl(url) || seenUrls.has(url)) continue;
-    // The app id is platform-issued identity: register it once, keep it stable.
-    if (app !== undefined && !isAppId(app)) continue;
-    const id = typeof app === 'string' ? app : idForUrl(url);
-    if (seenIds.has(id)) continue;
+    const source = entry as Record<string, unknown>;
+    const { app, mode, plugins } = source;
+    const input = resolveInput(source);
+    if (!input) continue;
+    // Keep a group's layout stable when its membership changes.
+    if (app === undefined ? plugins !== undefined : !isAppId(app)) continue;
+    const id = typeof app === 'string' ? app : input.kind === 'url' ? idForUrl(input.url) : input.plugins[0];
+    const inputKey = input.kind === 'url' ? input.url : `plugins:${input.plugins.join(',')}`;
+    if (seenIds.has(id) || seenInputs.has(inputKey)) continue;
     seenIds.add(id);
-    seenUrls.add(url);
-    sources.push({
-      url,
-      mode: mode === 'page' ? 'page' : 'tile',
-      id,
-      format: /\.(js|mjs)$/.test(resolveSourceUrl(url).pathname) ? 'js' : 'json',
-      ...(typeof name === 'string' && name.trim() ? { name } : {}),
-      ...(typeof tone === 'string' && (tileTones as readonly string[]).includes(tone) ? { tone: tone as ConfigSource['tone'] } : {}),
-      ...(typeof size === 'string' && size in tileSizes ? { size: size as ConfigSource['size'] } : {}),
-    });
-    if (sources.length >= MAX_CONFIG_SOURCES) break;
+    seenInputs.add(inputKey);
+    sources.push({ ...input, ...parseAppPolicy(source), id, mode: mode === 'page' ? 'page' : 'tile' });
+    if (sources.length >= MAX_SOURCES) break;
   }
   if (!sources.length) return fallback;
   // Stable sort: the page sources (the wall's base) keep listed order, bricks follow.
@@ -116,7 +102,7 @@ let cache: { file: string; mtimeMs: number; config: DashboardConfig } | null = n
 /**
  * Read dashboard.config.json from the project root. Re-reads only when the
  * file's mtime changes, so editing the config reaches open pages without a
- * restart; an unreadable file serves the last good (or default) config.
+ * restart; an unreadable file serves the last good config, or an empty wall on first read.
  */
 export function readDashboardConfig(): DashboardConfig {
   const configPath = process.env.DASHBOARD_CONFIG;
@@ -124,7 +110,7 @@ export function readDashboardConfig(): DashboardConfig {
     ? resolve(/* turbopackIgnore: true */ configPath)
     : resolve('dashboard.config.json');
   const previous = cache?.file === file ? cache : null;
-  const fallback = previous?.config ?? (configPath ? { title: 'Metro Dashboard', sources: [] } : defaultConfig());
+  const fallback = previous?.config ?? EMPTY_CONFIG;
   try {
     const mtimeMs = statSync(file).mtimeMs;
     if (previous?.mtimeMs === mtimeMs) return previous.config;

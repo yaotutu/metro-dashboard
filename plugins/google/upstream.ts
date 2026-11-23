@@ -16,8 +16,9 @@ import { execFile } from 'child_process';
 import { readFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'util';
-import type { PlatformResult, QuotaAccount, QuotaAdapter, QuotaWindow } from '../types';
+import type { QuotaAccount, QuotaWindow } from '../_shared/quota';
 
 const execFileAsync = promisify(execFile);
 
@@ -60,10 +61,11 @@ const WINDOW_ZH: Record<string, string> = {
   monthly: '月额度',
 };
 
-async function readToken(): Promise<TokenFile> {
+async function readToken(signal: AbortSignal): Promise<TokenFile> {
   try {
-    return JSON.parse(await readFile(/*turbopackIgnore: true*/ TOKEN_FILE, 'utf8')) as TokenFile;
+    return JSON.parse(await readFile(/*turbopackIgnore: true*/ TOKEN_FILE, { encoding: 'utf8', signal })) as TokenFile;
   } catch {
+    signal.throwIfAborted();
     throw new Error(
       `未找到 Google 登录凭证（${TOKEN_FILE}）。请先安装并登录一次 Antigravity CLI（agy）。`,
     );
@@ -77,23 +79,24 @@ function isFresh(t: TokenFile): boolean {
 }
 
 /** token 过期时拉起 agy 触发其内部刷新，再重读文件（最多重试几秒） */
-async function refreshViaCli(): Promise<void> {
+async function refreshViaCli(signal: AbortSignal): Promise<void> {
   try {
-    await execFileAsync(AGY_BIN, ['-p', '/usage'], { timeout: 40_000 });
+    await execFileAsync(AGY_BIN, ['-p', '/usage'], { timeout: 40_000, signal });
   } catch {
+    signal.throwIfAborted();
     // agy 退出码非 0 也可能已完成 token 刷新，继续验证文件
   }
   for (let i = 0; i < 5; i++) {
-    if (isFresh(await readToken())) return;
-    await new Promise((r) => setTimeout(r, 1500));
+    if (isFresh(await readToken(signal))) return;
+    await delay(1500, undefined, { signal });
   }
 }
 
-async function getAccessToken(): Promise<string> {
-  let tokenFile = await readToken();
+async function getAccessToken(signal: AbortSignal): Promise<string> {
+  let tokenFile = await readToken(signal);
   if (!isFresh(tokenFile)) {
-    await refreshViaCli();
-    tokenFile = await readToken();
+    await refreshViaCli(signal);
+    tokenFile = await readToken(signal);
   }
   if (!isFresh(tokenFile) || !tokenFile.token?.access_token) {
     throw new Error(
@@ -111,61 +114,29 @@ function toAccount(group: QuotaGroup, idx: number): QuotaAccount {
       label: WINDOW_ZH[b.window ?? ''] ?? b.displayName ?? '额度',
       remainingFraction: Math.max(0, Math.min(1, (b.remainingFraction as number))),
       resetsAt: b.resetTime ?? null,
-      note: b.description,
     }));
   return {
     id: `google:${idx}`,
     name: group.displayName ?? `分组 ${idx + 1}`,
-    subtitle: group.description,
-    kind: 'subscription',
-    status: 'ok',
     windows,
   };
 }
 
-async function callQuotaApi(accessToken: string): Promise<{ groups?: QuotaGroup[] }> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 12_000);
-  try {
-    const res = await fetch(QUOTA_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'User-Agent': USER_AGENT,
-      },
-      body: '{}',
-      signal: ctrl.signal,
-      cache: 'no-store',
-    });
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) {
-      const err = body.error as { message?: string; status?: string } | undefined;
-      const message = err?.message ?? `HTTP ${res.status}`;
-      throw new Error(`Google 额度接口返回 ${res.status}（${err?.status ?? ''}）：${message}`);
-    }
-    return body as { groups?: QuotaGroup[] };
-  } finally {
-    clearTimeout(timer);
-  }
+export async function readGoogle(signal: AbortSignal): Promise<QuotaAccount[]> {
+  const accessToken = await getAccessToken(signal);
+  const response = await fetch(QUOTA_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      'User-Agent': USER_AGENT,
+    },
+    body: '{}',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Google 额度接口返回 HTTP ${response.status}`);
+  const data = await response.json() as { groups?: QuotaGroup[] };
+  if (!Array.isArray(data?.groups) || !data.groups.length) throw new Error('Google 接口未返回额度分组');
+  return data.groups.map(toAccount);
 }
-
-export const googleAdapter: QuotaAdapter = {
-  id: 'google',
-  displayName: 'Google AI',
-  description: 'Antigravity / Gemini 订阅额度（Google 账号）',
-  async fetch(): Promise<PlatformResult> {
-    const accessToken = await getAccessToken();
-    const data = await callQuotaApi(accessToken);
-    const accounts = (data.groups ?? []).map(toAccount);
-    return {
-      adapterId: 'google',
-      displayName: 'Google AI',
-      status: accounts.length > 0 ? 'ok' : 'partial',
-      error: accounts.length === 0 ? '接口未返回任何额度分组' : undefined,
-      accounts,
-      usage: null,
-      fetchedAt: new Date().toISOString(),
-    };
-  },
-};

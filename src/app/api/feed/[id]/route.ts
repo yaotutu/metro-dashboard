@@ -1,15 +1,14 @@
-import { getProxiedSource } from '@/lib/server/proxy-feed';
+import { getSourceSnapshot } from '@/lib/server/source-feed';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 /**
- * One route for every configured JSON source: /api/feed/<id> → the upstream
- * payload (manifest or app payload) in the { fetchedAt, degraded, payload }
- * envelope. Fetched server-side, so the browser only ever talks to this origin.
+ * One route for configured JSON sources, backed by local plugins or remote feeds.
+ * Returns the available payload even when one collector is degraded.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const snapshot = await getProxiedSource(id, 'json');
+  const snapshot = await getSourceSnapshot(id, 'json');
   if (!snapshot) {
     return Response.json({ error: 'unknown or unavailable source', id }, { status: 503, headers: NO_STORE });
   }

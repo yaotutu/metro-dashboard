@@ -14,6 +14,10 @@ import { tileIcons, tileSizes, tileTones, type MetroPhotoImage, type TileIcon, t
 export type { TileIcon, TileSpan, TileTone };
 
 export const MANIFEST_VERSION = 1;
+export const MAX_SOURCES = 16;
+export const DEFAULT_REFRESH_MS = 60_000;
+export const MIN_REFRESH_MS = 5_000;
+
 /** Defaults for meters blocks and the generic low-quota toasts. */
 export const LOW_THRESHOLD = 0.25;
 export const EXHAUSTED_THRESHOLD = 0.02;
@@ -58,11 +62,11 @@ export type MetroManifest = {
   tiles: TileSpec[];
 };
 
-/** What a feed route wraps around a manifest; raw external manifests skip this. */
-export type ManifestEnvelope = {
+/** A feed can return the last available payload even after a refresh fails. */
+export type FeedSnapshot<T = unknown> = {
   fetchedAt: string;
   degraded: boolean;
-  payload: MetroManifest;
+  payload: T;
 };
 
 // ── parsing ──────────────────────────────────────────────────────────────────
@@ -74,9 +78,9 @@ const SIZE_IDS = new Set<string>(Object.keys(tileSizes));
 const isString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** Clamp a producer-declared refresh cadence into 5s..1h; drop anything else. */
+/** Accept a producer-declared refresh cadence between 5 seconds and 1 hour. */
 export function sanitizeRefreshMs(v: unknown): number | undefined {
-  return isFiniteNumber(v) && v >= 5_000 && v <= 3_600_000 ? v : undefined;
+  return isFiniteNumber(v) && v >= MIN_REFRESH_MS && v <= 3_600_000 ? v : undefined;
 }
 
 function parseSpan(v: unknown): TileSpan | null {
