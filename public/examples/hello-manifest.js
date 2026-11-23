@@ -1,9 +1,9 @@
 // An example external source for the Metro player.
 //
-// Serve this file over HTTP (with CORS if cross-origin) and open the dashboard
-// with ?src=http://<host>/examples/hello-manifest.js — the page becomes a pure
-// player for what this module describes. `tiles` may be a function: the code
-// computes the data, the contract stays data-only.
+// To try it, add { "app": "hello", "url": "/examples/hello-manifest.js" }
+// to dashboard.config.json's sources and reload the dashboard. The dashboard
+// server fetches the module and the browser imports it from the same origin.
+// `tiles` may be a function that returns the current tile descriptions.
 const clock = () => new Date().toISOString().slice(11, 19);
 
 const manifest = {

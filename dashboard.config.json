@@ -11,6 +11,7 @@
         { "title": "Gemini 4 Argon", "span": "square" }
       ]
     },
-    { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] }
+    { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] },
+    { "app": "push", "plugin": "push" }
   ]
 }

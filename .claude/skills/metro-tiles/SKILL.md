@@ -68,7 +68,7 @@ petrol crimson orange magenta`（七种，已做色觉可分性校验）。
 
 ## 注册（平台侧登记，身份由平台发）
 
-新采集逻辑写在 `plugins/nas/index.ts`，默认导出 `CollectionPlugin`，由 `collect({ signal })` 返回 payload。再在仓库根 `dashboard.config.json` 的 `sources` 加一条。示例见 [README](../../../README.md#新增或修改采集源)。
+新采集逻辑写在 `plugins/nas/index.ts`，默认导出 `CollectionPlugin`，由 `collect({ signal })` 返回 payload。再在仓库根 `dashboard.config.json` 的 `sources` 加一条。完整步骤和可运行示例见 [看板使用与数据接入](../../../docs/data-sources.md)。
 
 ```json
 { "plugin": "nas", "name": "NAS 服务器", "mode": "tile", "tone": "petrol", "size": "wide" }
