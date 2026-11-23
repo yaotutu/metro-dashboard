@@ -1,5 +1,5 @@
 import { tileIcons, tileSizes, tileTones, type TileIcon, type TileTone } from '../../components/metro/types';
-import { MANIFEST_VERSION, MAX_TILES, parsePhotoBlock, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileSpan } from './manifest';
+import { MANIFEST_VERSION, MAX_TILES, parseMetersBlock, parsePhotoBlock, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileSpan } from './manifest';
 
 /**
  * The simplified producer contract: a business service states *what it has and
@@ -122,26 +122,11 @@ function contentFor(tile: AppTile, policy: AppPolicy): ContentBlock | null {
   const d = tile.data;
   const fallbackTitle = tile.title ?? policy.name;
   switch (tile.template) {
-    case 'gauge': {
-      if (!Array.isArray(d.items)) return null;
-      const items = d.items.flatMap((raw): { id: string; label: string; value: number; lowAt?: number; resetsAt?: string }[] => {
-        if (typeof raw !== 'object' || raw === null) return [];
-        const { id, label, value, lowAt, resetsAt } = raw as Record<string, unknown>;
-        if (!isString(label) || !isFiniteNumber(value)) return [];
-        return [{
-          id: isString(id) ? id : label, label, value,
-          ...(isFiniteNumber(lowAt) ? { lowAt } : {}),
-          ...(isString(resetsAt) ? { resetsAt } : {}),
-        }];
-      });
-      const balance = isString(d.balance) ? d.balance : undefined;
-      if (!items.length && !balance) return null;
-      return {
-        block: 'meters', title: fallbackTitle ?? '未命名', source: policy.name ?? '应用', items,
-        icon: tile.icon ?? 'gauge',
-        ...(balance ? { balance } : {}),
-      };
-    }
+    case 'gauge':
+      return parseMetersBlock({
+        title: fallbackTitle ?? '未命名', source: policy.name ?? '应用',
+        items: d.items, balance: d.balance, icon: tile.icon ?? 'gauge',
+      }, true);
     case 'stat': {
       if (!isString(d.value)) return null;
       let flip: { value: string; label?: string } | undefined;

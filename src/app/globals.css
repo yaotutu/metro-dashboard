@@ -46,10 +46,11 @@ body {
 }
 :where(button, .trend-chart svg):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
-.account-content { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+.account-content { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.account-flip .flip-card { grid-template-rows: minmax(0, 1fr); }
 .account-flip .flip-face {
   display: grid;
-  grid-template: 1fr auto / minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: clamp(4px, calc(var(--type-unit) * .07), 10px);
 }
 /* Let the balance share the row only when the quota overview still has room for its labels. */
@@ -81,7 +82,29 @@ body {
 .account-reset ul:has(> :nth-child(3)) li { gap: 3px; }
 .account-reset ul:has(> :nth-child(3)) strong { font-size: var(--tile-font-compact-value); line-height: 1.08; }
 .account-label { justify-content: space-between; }
-.account-content:has(> .tile-motion-controls) .account-label { padding-inline-end: 28px; }
+@media (prefers-reduced-motion: no-preference) {
+  .account-content:has(> .tile-motion-controls) .account-label { padding-inline-end: 28px; }
+  .account-content[data-brief='true'] .motion-toggle { width: 22px; height: 22px; }
+  .account-content[data-brief='true']:has(> .tile-motion-controls) .account-label { padding-inline-end: 22px; }
+}
+.account-label > *, .quota-window dt, .account-reset li > *, .balance-readout > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-content[data-brief='true'] .account-overview { flex-basis: 100%; }
+.account-content[data-brief='true'] .quota-windows { gap: 3px; }
+.account-content[data-brief='true'] :is(.remaining-value, .balance strong, .account-reset li strong) {
+  font-size: var(--tile-font-compact-value);
+}
+.account-content[data-brief='true'] .account-flip .flip-face { gap: 2px; }
+.account-content[data-brief='true'] .account-label { flex-wrap: nowrap; column-gap: 3px; }
+.account-content[data-brief='true'] .tile-badge { position: static; flex: none; }
+.account-content[data-narrow='true'] :is(.quota-windows, .account-reset li) { grid-template-columns: minmax(0, 1fr); }
+.account-content[data-narrow='true'] .account-reset li { gap: 1px; }
+.account-content[data-narrow='true'] .account-reset li strong { text-align: start; }
 .balance, .balance-readout { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: clamp(4px, calc(var(--type-unit) * .05), 8px); }
 .balance { min-width: 0; font-size: var(--tile-font-label); line-height: 1.12; color: var(--tile-secondary); overflow-wrap: anywhere; }
 .balance-readout { min-width: 0; max-width: 100%; }

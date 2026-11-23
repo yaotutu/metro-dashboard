@@ -145,6 +145,26 @@ export function parsePhotoBlock(title: unknown, images: unknown, cover: unknown)
   return { block: 'photo', title, images: [...photos.values()], ...(smallCover ? { cover: smallCover } : {}) };
 }
 
+/** Normalize meter data for both app payloads and full manifests. */
+export function parseMetersBlock(raw: Record<string, unknown>, labelAsId = false): Extract<ContentBlock, { block: 'meters' }> | null {
+  const { title, source, items, balance } = raw;
+  if (!isString(title) || !isString(source)) return null;
+  const readings = (Array.isArray(items) ? items : []).flatMap((entry): Extract<ContentBlock, { block: 'meters' }>['items'] => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, label, value, lowAt, resetsAt } = entry as Record<string, unknown>;
+    const itemId = isString(id) ? id : labelAsId ? label : undefined;
+    if (!isString(itemId) || !isString(label) || !isFiniteNumber(value)) return [];
+    return [{
+      id: itemId, label, value: Math.max(0, Math.min(1, value)),
+      ...(isFiniteNumber(lowAt) ? { lowAt } : {}),
+      ...(isString(resetsAt) ? { resetsAt } : {}),
+    }];
+  });
+  const amount = typeof balance === 'string' ? balance.trim() : '';
+  if (!readings.length && !amount) return null;
+  return { block: 'meters', title, source, items: readings, ...iconField(raw), ...(amount ? { balance: amount } : {}) };
+}
+
 function parseContent(v: unknown): ContentBlock | null {
   if (typeof v !== 'object' || v === null) return null;
   const w = v as Record<string, unknown>;
@@ -160,26 +180,8 @@ function parseContent(v: unknown): ContentBlock | null {
         ...(w.variant === 'iconic' || w.variant === 'headline' ? { variant: w.variant } : {}),
       };
     }
-    case 'meters': {
-      if (!isString(w.title) || !isString(w.source) || !Array.isArray(w.items)) return null;
-      type MeterItem = { id: string; label: string; value: number; lowAt?: number; resetsAt?: string };
-      const items = w.items.flatMap((raw): MeterItem[] => {
-        if (typeof raw !== 'object' || raw === null) return [];
-        const { id, label, value, lowAt, resetsAt } = raw as Record<string, unknown>;
-        if (!isString(id) || !isString(label) || !isFiniteNumber(value)) return [];
-        return [{
-          id, label, value,
-          ...(isFiniteNumber(lowAt) ? { lowAt } : {}),
-          ...(typeof resetsAt === 'string' ? { resetsAt } : {}),
-        }];
-      });
-      if (!items.length && !isString(w.balance)) return null;
-      return {
-        block: 'meters', title: w.title, source: w.source, items,
-        ...iconField(w),
-        ...(isString(w.balance) ? { balance: w.balance } : {}),
-      };
-    }
+    case 'meters':
+      return parseMetersBlock(w);
     case 'cluster': {
       if (!isString(w.label) || !Array.isArray(w.items)) return null;
       const items = w.items.flatMap((raw) => {

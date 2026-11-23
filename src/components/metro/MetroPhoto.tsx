@@ -1,21 +1,15 @@
 'use client';
 
 import { ImageIcon } from 'lucide-react';
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { MetroPhotoImage, TileSpan } from './types';
+import { useTileDimensions } from './useTileDimensions';
 
-const COMPACT_PORTRAIT = '(max-width: 579px) and (orientation: portrait)';
 const PHOTO_DWELL_MS = 8_000;
 const PHOTO_FADE_MS = 250;
 const PAN_END = 'translate(var(--photo-pan-x), var(--photo-pan-y))';
 
 type PhotoFrame = { image: HTMLImageElement; index: number };
-
-function subscribeToCompact(listener: () => void) {
-  const media = window.matchMedia(COMPACT_PORTRAIT);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
-}
 
 function fitPhoto(image: HTMLImageElement, width: number, height: number) {
   const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
@@ -162,8 +156,7 @@ export function MetroPhoto({ title, images, cover, span, controls }: {
   controls?: ReactNode;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const compact = useSyncExternalStore(subscribeToCompact, () => window.matchMedia(COMPACT_PORTRAIT).matches, () => false);
-  const size = (compact ? span.compact : undefined) ?? span;
+  const size = useTileDimensions(span);
   const small = size.columns === 1 && size.rows === 1;
   const playlist = small && cover ? [cover, ...images.filter(({ src }) => src !== cover.src)] : images;
   // A title or layout refresh must not restart the same ordered list of photos.

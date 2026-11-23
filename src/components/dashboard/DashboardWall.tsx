@@ -32,7 +32,7 @@ const TileContent = memo(function TileContent({ tile, span, order, motionControl
     case 'meters':
       return (
         <Tile id={tile.id} span={span} tone={tile.tone} order={order} className="account-tile">
-          <AccountCard spec={content} motionControl={motionControl} />
+          <AccountCard spec={content} span={span} motionControl={motionControl} />
         </Tile>
       );
     case 'value': {

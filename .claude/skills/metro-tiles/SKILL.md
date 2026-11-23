@@ -43,12 +43,14 @@ description: 把业务数据接到 Metro 仪表盘（Windows Phone 磁贴墙）�
 
 | template | 名称 | 适用业务 | 动画 | 可选尺寸（默认） | data 契约 |
 | --- | --- | --- | --- | --- | --- |
-| `gauge` | 量表卡 | 多项比例/余量（0..1）：额度窗口、存储分区、电池、配额 | Flip 翻面；`resetsAt` 自动翻背面倒计时；跌破 `lowAt` 角标+通知 | 中/宽/高/大（>2 项默认宽） | `{ items: [{ id, label, value(0..1), lowAt?, resetsAt? }], balance? }` |
+| `gauge` | 量表卡 | 多项比例/余量（0..1）：额度窗口、存储分区、电池、配额 | Flip 翻面；`resetsAt` 自动翻背面倒计时；跌破 `lowAt` 角标+通知 | 中/宽/高/大（>2 项默认宽） | `{ items?: [{ id?, label, value(0..1), lowAt?, resetsAt? }], balance? }` |
 | `stat` | 大数值卡 | 一个关键数字：今日调用、在线设备、温度、开销 | Flip 翻面（`flip` 两面轮播） | 中/宽/高/大（默认中） | `{ value, unit?, label?, flip?: { value, label? } }` |
 | `stats` | 数值组卡 | 几个并列小数字：费用、tokens、CPU/内存/网络 | Iconic 静态小砖组 | 中/宽（默认中） | `{ items: [{ title, value, unit? }] }` |
 | `chart` | 趋势卡 | 时间序列：每日调用量、温度曲线、销售额 | Cycle 轮播最新值/峰值；可展开全图+数据表 | 宽(6×2)/大/巨（默认宽） | `{ points: [{ id?, label, value }], unit?, valueLabel? }` |
 | `note` | 消息卡 | 一段文字：公告、值班、状态说明 | 静态 | 中/宽（默认中） | `{ text }` |
 | `photo` | 照片卡 | 一张图片或有序照片集 | 单图和小砖静态，多图在中／宽砖内移动取景后换图 | 小/中/宽（默认中） | `{ images: [{ src, alt? }], cover?: { src, alt? } }` |
+
+`gauge` 按 `items` 顺序展示，优先显示前面的项目。播放器会根据尺寸限制可见读数和次要字段，不需要为每个尺寸准备一份数据。只读到余额时可省略 `items`；两者都无有效数据时不生成磁贴。
 
 `photo` 最多播放九张图片。`src` 使用播放器 `/photos/` 下的 JPG、PNG、WebP 或 AVIF 文件路径，可用查询参数标记图片版本。`cover` 是可选的小砖封面，缺省时用列表第一张。示例见 `public/examples/photo-app.json`。
 
