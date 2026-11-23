@@ -41,16 +41,22 @@ description: 把业务数据接到 Metro 仪表盘（Windows Phone 磁贴墙）�
 
 ## 瓷砖模板目录（6 种）
 
-| template | 名称 | 适用业务 | 动画 | 可选尺寸（默认） | data 契约 |
+| template | 名称 | 适用业务 | 动画 | 默认尺寸（列 × 行） | data 契约 |
 | --- | --- | --- | --- | --- | --- |
-| `gauge` | 量表卡 | 多项比例/余量（0..1）：额度窗口、存储分区、电池、配额 | Flip 翻面；`resetsAt` 自动翻背面倒计时；跌破 `lowAt` 角标+通知 | 中/宽/高/大（>2 项默认宽） | `{ items?: [{ id?, label, value(0..1), lowAt?, resetsAt? }], balance? }` |
-| `stat` | 大数值卡 | 一个关键数字：今日调用、在线设备、温度、开销 | Flip 翻面（`flip` 两面轮播） | 中/宽/高/大（默认中） | `{ value, unit?, label?, flip?: { value, label? } }` |
-| `stats` | 数值组卡 | 几个并列小数字：费用、tokens、CPU/内存/网络 | Iconic 静态小砖组 | 中/宽（默认中） | `{ items: [{ title, value, unit? }] }` |
-| `chart` | 趋势卡 | 时间序列：每日调用量、温度曲线、销售额 | Cycle 轮播最新值/峰值；可展开全图+数据表 | 宽(6×2)/大/巨（默认宽） | `{ points: [{ id?, label, value }], unit?, valueLabel? }` |
-| `note` | 消息卡 | 一段文字：公告、值班、状态说明 | 静态 | 中/宽（默认中） | `{ text }` |
-| `photo` | 照片卡 | 一张图片或有序照片集 | 单图和小砖静态，多图在中／宽砖内移动取景后换图 | 小/中/宽（默认中） | `{ images: [{ src, alt? }], cover?: { src, alt? } }` |
+| `gauge` | 量表卡 | 多项比例/余量（0..1）：额度窗口、存储分区、电池、配额 | Flip 翻面；`resetsAt` 自动翻背面倒计时；跌破 `lowAt` 角标+通知 | 至多两项为 2×2，更多为 4×2 | `{ items?: [{ id?, label, value(0..1), lowAt?, resetsAt? }], balance? }` |
+| `stat` | 大数值卡 | 一个关键数字：今日调用、在线设备、温度、开销 | Flip 翻面（`flip` 两面轮播） | 2×2 | `{ value, unit?, label?, flip?: { value, label? } }` |
+| `stats` | 数值组卡 | 几个并列小数字：费用、tokens、CPU/内存/网络 | Iconic 静态小砖组 | 2×2 | `{ items: [{ title, value, unit? }] }` |
+| `chart` | 趋势卡 | 时间序列：每日调用量、温度曲线、销售额 | 小砖显示最新值；中砖及以上轮播最新值/峰值；可展开图表和数据表 | 6×2（竖屏显示 4×2） | `{ points: [{ id?, label, value }], unit?, valueLabel? }` |
+| `note` | 消息卡 | 一段文字：公告、值班、状态说明 | 静态 | 2×2 | `{ text }` |
+| `photo` | 照片卡 | 一张图片或有序照片集 | 单图和 1×1 静态，多格照片砖可轮播 | 2×2 | `{ images: [{ src, alt? }], cover?: { src, alt? } }` |
+
+这六种模板共用尺寸菜单。列数和行数为 1 到 4 的组合均可选择。横屏另有 6×2 和 6×4，竖屏另有 2×6 和 4×6。菜单按当前方向显示实际尺寸。完整 Manifest 可通过 `sizeOptions` 声明自己的可选规格。
 
 `gauge` 按 `items` 顺序展示，优先显示前面的项目。播放器会根据尺寸限制可见读数和次要字段，不需要为每个尺寸准备一份数据。只读到余额时可省略 `items`；两者都无有效数据时不生成磁贴。
+
+`stat` 和 `note` 各用一份数据。单行或单列的数值砖突出读数和标题，翻面时可用次要读数的标签标明含义。1×1 便签显示标题，空间增加后才展示正文和来源；内容过长由播放器截断。
+
+`stats` 按 `items` 顺序填满可用网格，一项占一格。`chart` 使用同一组 `points` 生成最新值、区间峰值和图表，宽砖显示缩略图，任意尺寸可展开查看完整图表和数据表。
 
 `photo` 最多播放九张图片。`src` 使用播放器 `/photos/` 下的 JPG、PNG、WebP 或 AVIF 文件路径，可用查询参数标记图片版本。`cover` 是可选的小砖封面，缺省时用列表第一张。示例见 `public/examples/photo-app.json`。
 
@@ -73,7 +79,7 @@ petrol crimson orange magenta`（七种，已做色觉可分性校验）。
 - `app`：稳定源 ID。单插件省略时采用其目录名，分组 `plugins` 必须填写；
 - `mode`：`tile` 挂砖追加（默认）/ `page` 承包整面墙；
 - `name`：显示名（卡片标题/落款的兜底）；
-- `tone` / `size`：该应用的固定色相与默认尺寸（模板没有的尺寸会被忽略）。
+- `tone` / `size`：该应用的固定色相与默认尺寸预设。单块磁贴可用配置的 `tiles[].span` 指定具体行列。
 
 配置按文件修改时间热加载，打开的页面每 60 秒检查一次。试接数据源时，可用 `DASHBOARD_CONFIG` 选择独立的配置文件。
 

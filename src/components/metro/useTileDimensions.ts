@@ -1,22 +1,33 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import type { TileDimensions, TileSpan } from './types';
+import { crossTracks, tileDimensionsFor, type TileProfile } from './tile-sizing';
+import type { TileSpan } from './types';
 
-// Keep this in sync with the compact portrait grid rule in metro.css.
+// Keep these in sync with the grid's media rules in metro.css.
 const COMPACT_PORTRAIT = '(max-width: 579px) and (orientation: portrait)';
+const LANDSCAPE = '(orientation: landscape)';
 
 function subscribe(listener: () => void) {
-  const media = window.matchMedia(COMPACT_PORTRAIT);
-  media.addEventListener('change', listener);
-  return () => media.removeEventListener('change', listener);
+  const queries = [COMPACT_PORTRAIT, LANDSCAPE].map((query) => window.matchMedia(query));
+  for (const query of queries) query.addEventListener('change', listener);
+  return () => { for (const query of queries) query.removeEventListener('change', listener); };
 }
 
-const compactPortrait = () => window.matchMedia(COMPACT_PORTRAIT).matches;
-const notCompact = () => false;
+const portrait = (): TileProfile => 'portrait';
+const noSubscription = () => () => {};
 
-/** Select the span used by the current profile, before the grid's fixed-axis cap. */
-export function useTileDimensions(span: TileSpan): TileDimensions {
-  const compact = useSyncExternalStore(subscribe, compactPortrait, notCompact);
-  return compact && span.compact ? span.compact : span;
+function currentProfile(): TileProfile {
+  if (window.matchMedia(LANDSCAPE).matches) return 'landscape';
+  return window.matchMedia(COMPACT_PORTRAIT).matches ? 'compact-portrait' : 'portrait';
+}
+
+export function useTileProfile(responsive = true) {
+  return useSyncExternalStore(responsive ? subscribe : noSubscription, responsive ? currentProfile : portrait, portrait);
+}
+
+/** Select the number of cells occupied in the current grid. */
+export function useTileDimensions(span: TileSpan) {
+  const profile = useTileProfile(!!span.compact || span.columns > crossTracks || span.rows > crossTracks);
+  return tileDimensionsFor(span, profile);
 }

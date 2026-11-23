@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { applyLayout, emptyMetroLayout, loadSaved, moveId, type MetroLayout } from './layout';
+import { applyLayout, emptyMetroLayout, loadSaved, moveId, type MetroLayout, type TilePlacement, type WallOrientation } from './layout';
 import type { MetroEntry, TileSpan } from './types';
+
+export const noTilePlacements: readonly TilePlacement[] = [];
 
 /** The Start screen arrangement a user edits by hand: order and sizes, persisted per browser under storageKey. */
 export function useMetroLayout(entries: readonly MetroEntry[], storageKey: string) {
@@ -24,9 +26,28 @@ export function useMetroLayout(entries: readonly MetroEntry[], storageKey: strin
     return order === ids ? prev : { ...prev, order };
   }), [entries]);
 
-  const setSpan = useCallback((id: string, span: TileSpan) => setSaved((prev) => ({ ...prev, spans: { ...prev.spans, [id]: span } })), []);
+  const setSpan = useCallback((id: string, span: TileSpan) => setSaved((prev) => {
+    const next = { ...prev, spans: { ...prev.spans, [id]: span } };
+    if (!prev.positions) return next;
+    const positions = { ...prev.positions };
+    for (const axis of ['portrait', 'landscape'] as const) {
+      const list = positions[axis];
+      const index = list?.findIndex((placement) => placement.id === id) ?? -1;
+      // The resized tile keeps its slot if its larger footprint now overlaps another tile.
+      if (list && index > 0) positions[axis] = [list[index], ...list.slice(0, index), ...list.slice(index + 1)];
+    }
+    return { ...next, positions };
+  }), []);
+
+  const place = useCallback((placements: readonly TilePlacement[], axis: WallOrientation) => setSaved((prev) => {
+    const ids = new Set(placements.map(({ id }) => id));
+    const previous = prev.positions?.[axis] ?? noTilePlacements;
+    const next = placements.map(({ id, column, row }) => ({ id, column, row }));
+    next.push(...previous.filter(({ id }) => !ids.has(id)));
+    return { ...prev, positions: { ...prev.positions, [axis]: next.slice(0, 200) } };
+  }), []);
 
   const reset = useCallback(() => setSaved(emptyMetroLayout), []);
 
-  return { ordered, move, setSpan, reset };
+  return { ordered, move, setSpan, positions: saved.positions, place, reset };
 }

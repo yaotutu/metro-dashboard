@@ -1,59 +1,86 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChartNoAxesColumn, Maximize2, Minimize2, Table2 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { LiveValue, SlideFaces } from '@/components/metro';
+import { LiveValue, SlideFaces, type TileSpan } from '@/components/metro';
+import { useTileDimensions } from '@/components/metro/useTileDimensions';
 import type { ContentBlock } from '@/lib/protocol/manifest';
 
 const number = new Intl.NumberFormat('zh-CN');
 const compact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 });
 
-/** The `chart` content block: glance ticker, full axes, and a table view. */
-export default function TrendPanel({ spec, motionControl }: { spec: Extract<ContentBlock, { block: 'chart' }>; motionControl?: ReactNode }) {
+/** The `chart` content block: latest reading, trend preview and expanded details. */
+export default function TrendPanel({ spec, span, motionControl }: { spec: Extract<ContentBlock, { block: 'chart' }>; span: TileSpan; motionControl?: ReactNode }) {
   const [view, setView] = useState<'glance' | 'chart' | 'table'>('glance');
   const hatch = useId();
+  const { columns, rows } = useTileDimensions(span);
   const { points, title, source, unit, valueLabel, latestSuffix } = spec;
+  const density = columns === 1 || rows === 1 ? 'summary' : columns >= 4 && points.length > 1 ? 'preview' : 'ticker';
   const unitText = unit ? ` ${unit}` : '';
   const split = Math.ceil(points.length / 2);
   const latest = points.at(-1);
-  const peak = points.reduce<(typeof points)[number] | undefined>((max, point) => !max || point.value > max.value ? point : max, undefined);
   const latestValue = latest ? number.format(latest.value) : '';
-  const peakValue = peak ? number.format(peak.value) : '';
   const glance = view === 'glance';
+  const summary = glance && density === 'summary';
+  const peak = glance && !summary
+    ? points.reduce<(typeof points)[number] | undefined>((max, point) => !max || point.value > max.value ? point : max, undefined)
+    : undefined;
   const showTable = view === 'table';
+  const showChart = view === 'chart' || (glance && density === 'preview');
+  const panel = useRef<HTMLElement>(null);
+  const wasGlance = useRef(glance);
+  useLayoutEffect(() => {
+    if (wasGlance.current === glance) return;
+    wasGlance.current = glance;
+    // Repacking can move the tile when it gains or releases detail cells.
+    panel.current?.closest('.trend-tile')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [glance]);
   const ExpandIcon = glance ? Maximize2 : Minimize2;
   const DataIcon = showTable ? ChartNoAxesColumn : Table2;
   const detailsLabel = glance ? '展开趋势' : '收起趋势';
   const dataLabel = showTable ? '查看图表' : '查看数据';
+  const latestLabel = latestSuffix && latest ? `${latest.label} · ${latestSuffix}` : latest?.label;
+  const latestReading = `${latestValue}${unitText}`;
+  const peakValue = peak ? number.format(peak.value) : '';
+  const readout = <LiveValue value={latestReading}>{latestValue}{unit && <small>{unitText}</small>}</LiveValue>;
 
   return (
-    <section className="trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view}>
-      {!glance && <h2 className="trend-detail-title">{title}{unit && <span> · {unit}</span>}</h2>}
+    <section ref={panel} className="trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view} data-density={density}
+      data-no-tile-tilt={!glance || undefined}>
+      {!glance && <h2 className="trend-detail-title" title={`${title}${unitText}`}>{title}{unit && <span> · {unit}</span>}</h2>}
+      {summary && <div className="trend-summary">
+        <h2 className="tile-caption" title={title}>{title}</h2>
+        {latest && <div title={`${latestLabel} · ${latestReading}`}><span className="sr-only">{latestLabel} </span>{readout}</div>}
+      </div>}
       {glance && latest && peak && <SlideFaces className="trend-ticker"
-        description={`${latest.label} ${latestValue}${unitText}，区间峰值 ${peakValue}${unitText}`}
-        front={<><LiveValue value={latestValue} /><span>{latest.label}{latestSuffix && ` · ${latestSuffix}`}</span></>}
-        back={latest.id !== peak.id ? <><LiveValue value={peakValue} /><span>{peak.label} · 区间峰值</span></> : undefined}
+        description={`${latestLabel} ${latestReading}，区间峰值 ${peakValue}${unitText}`}
+        front={<>{readout}<span title={latestLabel}>{latestLabel}</span></>}
+        back={latest !== peak ? <><LiveValue value={`${peakValue}${unitText}`}>{peakValue}{unit && <small>{unitText}</small>}</LiveValue><span title={`${peak.label} · 区间峰值`}>{peak.label} · 区间峰值</span></> : undefined}
       />}
-      {showTable ? (
+      {showTable && (
         <>
-          <div className="trend-tables">
+          <div className="trend-tables" role="region" aria-label={title} tabIndex={0} data-no-tile-tilt>
             {[points.slice(0, split), points.slice(split)].filter((part) => part.length > 0).map((part, index) => (
               <table key={index}>
                 <caption className="sr-only">{title}（第 {index + 1} 组）</caption>
-                <thead><tr><th scope="col">时间</th><th scope="col">{valueLabel ?? '数值'}</th></tr></thead>
-                <tbody>{part.map((point) => <tr key={point.id}><th scope="row">{point.label}</th><td>{number.format(point.value)}</td></tr>)}</tbody>
+                <thead><tr><th scope="col">时间</th><th scope="col" title={valueLabel}>{valueLabel ?? '数值'}</th></tr></thead>
+                <tbody>{part.map((point) => {
+                  const value = number.format(point.value);
+                  return <tr key={point.id}><th scope="row" title={point.label}>{point.label}</th><td title={value}>{value}</td></tr>;
+                })}</tbody>
               </table>
             ))}
           </div>
           <div className="trend-table-wide" role="region" aria-label={title} tabIndex={0} data-horizontal-scroll data-no-tile-tilt>
             <table>
-              <thead><tr><th scope="col">时间</th>{points.map((point) => <th scope="col" key={point.id}>{point.label}</th>)}</tr></thead>
+              <thead><tr><th scope="col">时间</th>{points.map((point) => <th scope="col" key={point.id} title={point.label}>{point.label}</th>)}</tr></thead>
               <tbody><tr><th scope="row">{valueLabel ?? '数值'}</th>{points.map((point) => <td key={point.id}>{number.format(point.value)}</td>)}</tr></tbody>
             </table>
           </div>
         </>
-      ) : (
+      )}
+      {showChart && (
         <div className="trend-chart" data-no-tile-tilt style={{ '--chart-hatch': `url(#${hatch})` } as React.CSSProperties}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart data={points} accessibilityLayer aria-label={title} margin={{ top: 5, right: 4, left: 0, bottom: 0 }}>
@@ -75,10 +102,10 @@ export default function TrendPanel({ spec, motionControl }: { spec: Extract<Cont
         </div>
       )}
       <footer className="trend-footer">
-        <div className="tile-caption-line">
-          <p className="tile-caption trend-caption">{glance ? title : '趋势'}</p>
-          {source && <span className="tile-caption-meta">{source}</span>}
-        </div>
+        {!summary && <div className="tile-caption-line trend-caption">
+          {glance && <p className="tile-caption" title={title}>{title}</p>}
+          {source && <span className="tile-caption-meta" title={source}>{source}</span>}
+        </div>}
         <div className="trend-actions">
           {!glance && <button className="chart-toggle" type="button" onClick={() => setView(showTable ? 'chart' : 'table')} title={dataLabel} aria-label={dataLabel}>
             <DataIcon size={16} aria-hidden="true" />

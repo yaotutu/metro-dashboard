@@ -1,4 +1,5 @@
-import { tileIcons, tileSizes, tileTones, type TileIcon, type TileTone } from '../../components/metro/types';
+import { crossTracks } from '../../components/metro/tile-sizing';
+import { isSameSpan, tileIcons, tileSizes, tileTones, type MetroSizeOption, type TileIcon, type TileTone } from '../../components/metro/types';
 import { MANIFEST_VERSION, MAX_TILES, parseMetersBlock, parsePhotoBlock, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileSpan } from './manifest';
 
 /**
@@ -27,8 +28,27 @@ export function parseAppPolicy({ name, tone, size }: Record<string, unknown>): A
   };
 }
 
-/** Size picker labels, shared by the template resolver and the quota plugins. */
-export const sizeLabels = { small: '小', square: '中', wide: '宽', tall: '高', large: '大', xl: '巨' } as const;
+/** Every shape within the four-track grid, plus six-track shapes along the scrolling axis. */
+const templateSizes = Array.from({ length: crossTracks }, (_, row) =>
+  Array.from({ length: crossTracks }, (_, column) => ({ columns: column + 1, rows: row + 1 })),
+).flat().concat({ columns: 6, rows: 2 }, tileSizes.xl, { columns: 2, rows: 6 }, { columns: 4, rows: 6 });
+
+const templateOptions: readonly MetroSizeOption[] = templateSizes.map((span) => ({
+  id: `${span.columns}x${span.rows}`,
+  label: `${span.columns}×${span.rows}`,
+  span,
+}));
+
+/** Preserve a producer or dashboard default that uses a custom span. */
+export function withDefaultSize(options: readonly MetroSizeOption[], span: TileSpan): MetroSizeOption[] {
+  if (options.some((option) => isSameSpan(option.span, span))) return [...options];
+  const id = options.some((option) => option.id === 'default') ? 'configured-default' : 'default';
+  return [...options, { id, label: '默认', span }];
+}
+
+export function templateSizeOptions(span: TileSpan): MetroSizeOption[] {
+  return withDefaultSize(templateOptions, span);
+}
 
 export type TileTemplateId = 'gauge' | 'stat' | 'stats' | 'chart' | 'note' | 'photo';
 
@@ -42,45 +62,45 @@ export const tileTemplateCatalog = [
     id: 'gauge', block: 'meters', name: '量表卡',
     fits: '多项比例或余量（0..1）：额度窗口、存储分区、电池电量、配额消耗',
     motion: 'Flip 翻面——条目带 resetsAt 时自动翻到背面显示重置倒计时；余量跌破 lowAt 出角标并触发通知',
-    sizes: ['square', 'wide', 'tall', 'large'] as const,
+    defaultSize: 'square',
     data: '{ items: [{ id, label, value(0..1), lowAt?, resetsAt? }], balance? }',
   },
   {
     id: 'stat', block: 'value', name: '大数值卡',
     fits: '一个关键数字：今日调用、在线设备、CPU 温度、本月开销',
     motion: 'Flip 翻面——提供 flip 时两面轮播（如 实时值 / 峰值）',
-    sizes: ['square', 'wide', 'tall', 'large'] as const,
+    defaultSize: 'square',
     data: '{ value, unit?, label?, flip?: { value, label? } }',
   },
   {
     id: 'stats', block: 'cluster', name: '数值组卡',
     fits: '几个并列的小数字：费用、tokens 明细、CPU/内存/网络',
     motion: 'Iconic——一组静态小砖，各自带图标',
-    sizes: ['square', 'wide'] as const,
+    defaultSize: 'square',
     data: '{ items: [{ title, value, unit? }] }',
   },
   {
     id: 'chart', block: 'chart', name: '趋势卡',
     fits: '时间序列：每日调用量、温度曲线、销售额走势',
-    motion: '数字轮播——简览滚动最新值/区间峰值，可展开完整坐标轴与数据表',
-    sizes: ['wide', 'large', 'xl'] as const,
+    motion: '小砖显示最新值，中砖及以上轮播最新值/区间峰值，可展开完整图表与数据表',
+    defaultSize: 'wide',
     data: '{ points: [{ id?, label, value }], unit?, valueLabel? }',
   },
   {
     id: 'note', block: 'text', name: '消息卡',
     fits: '一段文字：公告、值班表、状态说明',
     motion: '静态',
-    sizes: ['square', 'wide'] as const,
+    defaultSize: 'square',
     data: '{ text }',
   },
   {
     id: 'photo', block: 'photo', name: '照片卡',
     fits: '一张图片或有序照片集：相册精选、景色、静态监控快照',
-    motion: 'Cycle 照片轮播——中砖和宽砖移动取景后换图，小砖用静态封面',
-    sizes: ['square', 'small', 'wide'] as const,
+    motion: 'Cycle 照片轮播——多格磁贴移动取景后换图，1×1 用静态封面',
+    defaultSize: 'square',
     data: '{ images: [{ src, alt? }], cover?: { src, alt? } }',
   },
-] as const satisfies readonly { id: TileTemplateId; block: ContentBlock['block']; name: string; fits: string; motion: string; sizes: readonly (keyof typeof tileSizes)[]; data: string }[];
+] as const satisfies readonly { id: TileTemplateId; block: ContentBlock['block']; name: string; fits: string; motion: string; defaultSize: keyof typeof tileSizes; data: string }[];
 
 export type TileTemplate = (typeof tileTemplateCatalog)[number];
 
@@ -92,12 +112,8 @@ const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Num
 const parseIcon = (v: unknown): TileIcon | undefined => (typeof v === 'string' && ICONS.has(v) ? v as TileIcon : undefined);
 
 /** The chart template's "wide" is the extra-wide 6×2 band, like the trend tile it renders. */
-const spanFor = (template: TileTemplate, size: string): TileSpan =>
-  template.id === 'chart' && size === 'wide' ? { columns: 6, rows: 2 } : tileSizes[size as keyof typeof tileSizes] ?? tileSizes.square;
-
-function sizeOptionsFor(template: TileTemplate) {
-  return template.sizes.map((id) => ({ id, label: sizeLabels[id], span: spanFor(template, id) }));
-}
+const spanFor = (template: TileTemplate, size: keyof typeof tileSizes): TileSpan =>
+  template.id === 'chart' && size === 'wide' ? { columns: 6, rows: 2 } : tileSizes[size];
 
 type AppTile = { id: string; template: TileTemplateId; title?: string; icon?: TileIcon; data: Record<string, unknown> };
 
@@ -136,6 +152,7 @@ function contentFor(tile: AppTile, policy: AppPolicy): ContentBlock | null {
       }
       return {
         block: 'value', value: d.value,
+        ...(isString(d.unit) ? { unit: d.unit } : {}),
         ...(isString(d.label) ? { label: d.label } : {}),
         ...(fallbackTitle ? { caption: fallbackTitle } : {}),
         ...(flip ? { flip } : {}),
@@ -194,15 +211,15 @@ export function appPayloadToManifest(payload: unknown, policy: AppPolicy = {}): 
     const template = TEMPLATES.find(({ id }) => id === tile.template)!;
     const content = contentFor(tile, policy);
     if (!content) return [];
-    const policySize = policy.size && (template.sizes as readonly string[]).includes(policy.size) ? policy.size : undefined;
     const defaultSize = tile.template === 'gauge' && content.block === 'meters' && content.items.length > 2
       ? 'wide'
-      : template.sizes[0];
+      : template.defaultSize;
+    const span = spanFor(template, policy.size ?? defaultSize);
     return [{
       id: tile.id,
-      span: spanFor(template, policySize ?? defaultSize),
+      span,
       tone: policy.tone ?? tileTones[index % tileTones.length],
-      sizeOptions: sizeOptionsFor(template),
+      sizeOptions: templateSizeOptions(span),
       content,
     }];
   }).slice(0, MAX_TILES);

@@ -6,6 +6,7 @@ import type { MetroPhotoImage, TileSpan } from './types';
 import { useTileDimensions } from './useTileDimensions';
 
 const PHOTO_DWELL_MS = 8_000;
+const PHOTO_PAN_MS = 6_200;
 const PHOTO_FADE_MS = 250;
 const PAN_END = 'translate(var(--photo-pan-x), var(--photo-pan-y))';
 
@@ -103,7 +104,7 @@ function playPhotos(viewport: HTMLDivElement, photos: readonly MetroPhotoImage[]
     while (await waitUntil(playing) && !disposed) {
       const pan = current.image.animate([
         { transform: 'none', easing: 'ease-in-out' },
-        { transform: PAN_END, offset: .85 },
+        { transform: PAN_END, offset: PHOTO_PAN_MS / PHOTO_DWELL_MS },
         { transform: PAN_END },
       ], { duration: PHOTO_DWELL_MS, fill: 'forwards' });
       animation = pan;

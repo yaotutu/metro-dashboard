@@ -19,7 +19,8 @@ test('Magpie accounts retain stable ids, original hues, sizing and all MiniMax w
   assert.deepEqual(tiles.map(({ id }) => id), ['magpie:quota:a', 'magpie:quota:b', 'magpie:quota:magpie:minimax-cn']);
   assert.deepEqual(tiles.slice(0, 2).map(({ tone }) => tone), ['accent', 'violet']);
   assert.deepEqual(tiles[1].span, { columns: 4, rows: 2 });
-  assert.deepEqual(tiles[1].sizeOptions?.map(({ id }) => id), ['square', 'wide', 'tall', 'large']);
+  assert.equal(tiles[1].sizeOptions?.length, 20);
+  assert.ok(tiles[1].sizeOptions?.some(({ label }) => label === '1×1'));
   const balance = tiles[1].content;
   assert.ok(balance.block === 'meters');
   assert.equal(balance.icon, 'wallet');
@@ -68,7 +69,7 @@ test('Magpie usage becomes a value tile, a cluster and an extra-wide chart', () 
   assert.ok(value.block === 'value');
   assert.equal(value.value, '3,564');
   assert.equal(value.flip?.value, '134');
-  assert.deepEqual(tiles[0].sizeOptions?.map(({ id }) => id), ['square', 'wide']);
+  assert.equal(tiles[0].sizeOptions?.length, 20);
   const cluster = tiles[1].content;
   assert.ok(cluster.block === 'cluster' && cluster.items[0].tone === 'orange');
   assert.deepEqual(tiles[1].span, { columns: 2, rows: 2, compact: { columns: 4, rows: 1 } });
@@ -76,5 +77,8 @@ test('Magpie usage becomes a value tile, a cluster and an extra-wide chart', () 
   assert.ok(chart.block === 'chart');
   assert.deepEqual(chart.points.map(({ label }) => label), ['11/20', '11/21']);
   assert.deepEqual(tiles[2].span, { columns: 6, rows: 2 });
-  assert.deepEqual(tiles[2].sizeOptions?.map(({ id, span }) => [id, span.columns]), [['wide', 6], ['large', 4], ['xl', 6]]);
+  assert.equal(tiles[1].sizeOptions?.length, 21);
+  assert.ok(tiles[1].sizeOptions?.some(({ id, span }) => id === 'default' && span.compact?.columns === 4));
+  assert.ok(tiles[2].sizeOptions?.some(({ label }) => label === '6×2'));
+  assert.ok(tiles[2].sizeOptions?.some(({ label }) => label === '4×6'));
 });

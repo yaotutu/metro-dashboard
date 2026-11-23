@@ -4,7 +4,8 @@ import dynamic from 'next/dynamic';
 import { Pause, Play } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AccountCard from '@/components/panels/AccountCard';
-import { MetroPhoto, MetroStart, MetroStat, Tile, TileCluster, TileGlyph, ToastStack, WpProgress, tileSizes, type MetroEntry, type TileSpan } from '@/components/metro';
+import NoteCard from '@/components/panels/NoteCard';
+import { MetroPhoto, MetroStart, MetroStat, Tile, TileCluster, ToastStack, WpProgress, tileSizes, type MetroEntry, type TileSpan } from '@/components/metro';
 import { diffToastEvents, type ToastEvent } from '@/lib/dashboard/toasts';
 import type { ContentBlock, TileSpec } from '@/lib/protocol/manifest';
 
@@ -40,10 +41,11 @@ const TileContent = memo(function TileContent({ tile, span, order, motionControl
       return (
         <Tile id={tile.id} span={span} tone={tile.tone} order={order} className={iconic ? 'stat-tile' : 'metric-tile'}>
           <MetroStat
+            span={span}
             variant={content.variant ?? 'headline'}
             controls={motionControl}
             stat={{
-              title: content.caption ?? content.label ?? content.value,
+              title: content.caption ?? content.label ?? '数值',
               primary: { value: content.value, unit: content.unit, label: content.label, icon: content.icon },
               ...(content.flip ? { alternate: content.flip } : {}),
             }}
@@ -54,7 +56,7 @@ const TileContent = memo(function TileContent({ tile, span, order, motionControl
     case 'chart':
       return (
         <Tile id={tile.id} span={span} tone={tile.tone} order={order} wallpaper={false} className="trend-tile">
-          <TrendPanel spec={content} motionControl={motionControl} />
+          <TrendPanel spec={content} span={span} motionControl={motionControl} />
         </Tile>
       );
     case 'photo':
@@ -66,12 +68,7 @@ const TileContent = memo(function TileContent({ tile, span, order, motionControl
     case 'text':
       return (
         <Tile id={tile.id} span={span} tone={tile.tone} order={order} className="notice-tile">
-          <article className="notice-content">
-            <TileGlyph icon={content.icon} className="tile-glyph" />
-            <h2 className="tile-caption">{content.title}</h2>
-            <p>{content.text}</p>
-            {content.source && <small>{content.source}</small>}
-          </article>
+          <NoteCard spec={content} span={span} />
         </Tile>
       );
     default: {

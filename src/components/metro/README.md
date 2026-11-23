@@ -23,12 +23,12 @@
 | `MetroStart` | 开始屏幕编排器：视差背景、级联入场、长按/右键编辑模式、拖拽重排 + FLIP、尺寸选择器、随屏幕方向变化的“更多”箭头、回页重播。props：`entries` / `storageKey` / `packing` / `title` / `paused` / `status` / `empty` / `children(entry, order)` |
 | `Tile`、`TileGrid`、`TileCluster` | 磁贴外壳与网格；`Tile` 接 `span`/`tone`/`order`/`id`；`wallpaper` 可覆盖是否透出可选壁纸（默认主题色磁贴开启） |
 | `MetroStat` | 通用数值磁贴内容（图标型或大数字型，可带第二翻面），传数据即显示 |
-| `MetroPhoto` | 全幅照片内容，小砖静态封面，中砖和宽砖可轮播。应用层提供已解析的图片路径和实际 `span` |
+| `MetroPhoto` | 全幅照片内容，1×1 静态封面，多格磁贴可轮播。应用层提供已解析的图片路径和实际 `span` |
 | `LiveValue` | 为读数保留同一个元素，显示值变化时播放 220 毫秒的局部过渡 |
 | `FlipFaces`、`SlideFaces` | 翻面 / 滚动双面动效；`FlipFaces fullTile` 由两张等大的面负责上色，`SlideFaces pace` 可配置滚动周期 |
 | `TileGlyph`、`tileSizes`、`tileTones`、`isSameSpan` | 图标注册表、尺寸/色相预设、span 比较 |
 | `EditAppBar`、`ToastStack`、`WpProgress`、`StartBackdrop` | 编辑应用栏、通知横幅、五点进度、仅显示在兼容磁贴内的可选壁纸（`MetroStart` 内置 `StartBackdrop`） |
-| `useMetroLayout`、`applyLayout`、`moveId`、`loadSaved` | 排列持久化（顺序 + 尺寸，localStorage 按键隔离，尺寸覆盖必须是该磁贴 `sizeOptions` 里有的） |
+| `useMetroLayout`、`applyLayout`、`moveId`、`loadSaved` | 持久化磁贴顺序、尺寸和横竖屏坐标。localStorage 按键隔离，尺寸覆盖须在磁贴的 `sizeOptions` 中声明 |
 | `ToastEvent` 等类型 | 通知/条目/尺寸的词汇表 |
 
 ## 尺寸与动效的适配（对齐 WP 开发文档的三套磁贴模板）
@@ -36,24 +36,33 @@
 `tileSizes`：`small`(1×1)、`square`(2×2)、`tall`(2×4)、`wide`(4×2)、`large`(4×4)、`xl`(6×4)。
 单元格始终是正方形：竖屏用可用宽度、横屏用可用高度，扣掉三条间距后四等分，只有另一轴可滚动。尺寸以「列 × 行」表示，固定轴最多四格；窄于 580px 的竖屏优先使用可选的 `span.compact`。统计组里的小砖也用同一个格长。
 
-大数值砖在横向空间足够时把图标放到读数旁边，空间紧凑时改为上下排列。统计小砖给读数单独留一行，图标与标签放在下方，标签最多显示两行。
+大数值砖在横向空间足够时把图标放到读数旁边，空间紧凑时改为上下排列。`TileCluster` 按子砖顺序填入当前行列，空间不足时保留前面的子砖。可选 `columns` 和 `compactColumns` 上限仍会生效。每块统计小砖给读数单独留一行，图标与标签放在下方，标签最多显示两行。编辑菜单显示实际「列 × 行」和宽高比例。内置模板都有 1 到 4 列与 1 到 4 行的全部组合，滚动轴还可以选 6 格的长规格。方向变更时，碰巧变成相同外形的规格合为一个入口。
 
 | 场景 / 尺寸 | 动效 | 库内实现 |
 | --- | --- | --- |
 | 小砖和计数徽标 | 读数或可见计数变化时做短过渡 | `MetroStat variant="iconic"` 和 `LiveValue` |
-| 中 / 宽 / 高 / 大（Flip 模板） | 每轮 18 秒，绕横轴翻转两次，每次 360ms，背面停留 4.5 秒 | `FlipFaces`；`Tile` 按 ID 错开起始时间 |
+| 中 / 宽 / 高 / 大（Flip 模板） | 每轮 18 秒，绕横轴翻转两次，每次 270ms，背面停留 4.5 秒 | `FlipFaces`；`Tile` 按 ID 错开起始时间 |
 | 趋势简览 | 最新值和区间峰值垂直轮换 | `SlideFaces` |
 | 照片小砖 | 静态显示封面，默认使用首张可用图片 | `MetroPhoto` |
-| 照片中砖和宽砖 | 单图静态。多图每张显示约 8 秒，在裁切方向缓慢移动，随后用 250ms 淡入下一张 | `MetroPhoto` |
+| 多格照片砖 | 单图静态。多图在裁切方向平移约 6.2 秒，停留至第 8 秒，再用 250ms 淡入下一张 | `MetroPhoto` |
+| 磁贴按压 | 中央轻微下沉，边缘和角落随触点向一轴或两轴倾斜，松手回正 | `Tile` |
 | 任意尺寸改尺寸 | 从原尺寸和位置过渡到新网格 | `MetroStart` 改尺寸时的 FLIP |
-| 拖拽拿起 / 落位 | 轻微抬起，松手归位，无投影 | `MetroStart` 的拖放动效 |
-| 入场 / 回页 | 级联旋转入场（按 `order` 错峰） | `Tile` 的 `--tile-delay` + `start-tile-in` |
+| 长按 / 拖拽 | 按住 450ms 进入编辑并拿起磁贴。拖动时相邻磁贴让位，靠近屏幕边缘沿当前滚动轴滚动，松手落位 | `useTileReorder` 和 `MetroStart` 的 FLIP |
+| 入场 / 回页 | 可见磁贴沿滚动轴由末端依次旋转入场，竖屏由下往上，横屏由右往左。首次打开节奏更短 | `useStartEntrance` |
 | “更多”箭头 | 竖屏时提示下方磁贴，横屏时提示右侧磁贴 | `MetroStart` 单轴滚动与溢出提示 |
 | 通知 / 应用栏 | 顶部滑入横幅、底部滑出应用栏 | `ToastStack` / `EditAppBar` |
 
+编辑时，选中的磁贴保持明亮，其余磁贴变暗。拿起时保留原触点，靠近屏幕边缘时滚动逐步加速。落点短暂停稳后显示虚线预览，与落点重叠的磁贴就近让位，同尺寸邻砖可以交换位置。拖动、缩放或恢复已保存的网格时，同行右侧磁贴在整个高度都能放下的情况下向左补齐空格。松手保存落位后的排列，横屏与竖屏分别保存。鼠标也可以右键进入编辑模式，轻点选中的磁贴、点击空白处、点击完成或按 Esc 退出。系统取消触摸、页面失焦或按 Esc 时撤销正在进行的拖动。
+
+触屏编辑和边缘滚动参考 Lumia 实机录像。Windows Phone 8.1 录像可见长按突出选中砖、其余磁贴变暗。较早的 Windows Phone 8 录像还展示了持砖向上滚动，以及移到空格后放下。 [Lumia Icon 编辑录像](https://www.youtube.com/watch?v=ayRUCyujc9Q&t=42s) · [Lumia 移动磁贴录像](https://www.youtube.com/watch?v=dofISTNp6_Q&t=32s)
+
 暂停或进入编辑模式时，翻面砖显示完整正面，趋势砖显示第一帧，照片砖保留当前照片。若正处于换图淡入阶段，照片砖显示完整的下一张。滚出可视区域或页面隐藏时也会暂停照片动效。恢复播放后，翻面按各砖的起始时间重新错峰。
 
-全部动效尊重系统的减少动态设置。样式与动效参照微软的 [Windows Phone 8.1 Live Tiles 实录](https://blogs.windows.com/devices/2014/09/23/making-live-tiles/)和[开始屏幕壁纸实录](https://blogs.windows.com/devices/2014/04/29/deep-dive-windows-phone-8-1-start-screen-backgrounds/)。
+全部动效尊重系统的减少动态设置。Lumia 820 录像中，约 47.50–48.60 秒可见回页时由下往上展开。看板用同一顺序，并按可见磁贴的位置计算延迟。 [Lumia 820 回页录像](https://www.youtube.com/watch?v=RNSggiWpmxM&t=47s)
+
+翻面时长参考 2011 年 Windows Phone 开发者演示中约 24.13–24.40 秒和 32.27–32.53 秒的两次翻面。按压位移参考微软的应用内控件示例，实际角度和时长按看板尺寸与交互节奏选定。 [翻面演示](https://www.youtube.com/watch?v=zeL_HcqWajk&t=24s) · [微软按压示例](https://devblogs.microsoft.com/vbteam/visual-basic-windows-phone-7-series-5-how-to-create-a-control-tilt-effect-application-for-windows-phone-7/)
+
+照片参考片段可见平移、停留和固定标题，当前换图时长是看板参数。 [Photos 平移片段](https://stackoverflow.com/questions/29916808/tile-image-animation-on-windows-phone-8-1)
 
 ## 最小用法
 

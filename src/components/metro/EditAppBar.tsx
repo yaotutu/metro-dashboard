@@ -1,7 +1,10 @@
 'use client';
 
 import { Check, Expand, RotateCcw } from 'lucide-react';
-import { isSameSpan, type MetroSizeOption, type TileSpan } from './types';
+import type { CSSProperties } from 'react';
+import { sizeChoicesFor } from './tile-sizing';
+import type { MetroSizeOption, TileSpan } from './types';
+import { useTileProfile } from './useTileDimensions';
 
 /** The WP8.1 app bar that slides up while rearranging: resize picker, reset, done. */
 export function EditAppBar({ options, activeSpan, pickerOpen, onTogglePicker, onSize, onReset, onDone }: {
@@ -16,6 +19,8 @@ export function EditAppBar({ options, activeSpan, pickerOpen, onTogglePicker, on
   onDone(): void;
 }) {
   const resizable = options.length > 1;
+  const profile = useTileProfile(pickerOpen && resizable);
+  const choices = pickerOpen ? sizeChoicesFor(options, activeSpan, profile) : [];
   return (
     <div className="start-appbar" role="toolbar" aria-label="编辑开始屏幕">
       {resizable && (
@@ -25,15 +30,18 @@ export function EditAppBar({ options, activeSpan, pickerOpen, onTogglePicker, on
             <span>调整大小</span>
           </button>
           {pickerOpen && (
-            <div className="size-picker" role="menu" aria-label="磁贴大小">
-              {options.map((option) => (
-                <button key={option.id} type="button" role="menuitemradio"
-                  aria-checked={activeSpan ? isSameSpan(activeSpan, option.span) : false}
-                  className="size-option" onClick={() => onSize(option.span)}>
-                  <span className={`size-glyph size-${option.id}`} aria-hidden="true" />
-                  <span className="size-label">{option.label}</span>
-                </button>
-              ))}
+            <div className="size-picker" role="menu" aria-label="磁贴大小（列 × 行）">
+              {choices.map(({ option, dimensions: { columns, rows }, size, active }) => {
+                const original = `${option.span.columns}×${option.span.rows}`;
+                const label = option.label === original ? size : `${option.label} ${size}`;
+                return (
+                  <button key={size} type="button" role="menuitemradio" title={label} aria-label={label}
+                    aria-checked={active} className="size-option" onClick={() => onSize(option.span)}>
+                    <span className="size-glyph" style={{ '--option-columns': columns, '--option-rows': rows } as CSSProperties} aria-hidden="true" />
+                    <span className="size-label">{size}{label !== size && <small>{option.label}</small>}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

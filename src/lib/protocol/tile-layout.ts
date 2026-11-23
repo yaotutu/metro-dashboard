@@ -1,5 +1,5 @@
 import { MAX_TILES, parseSpan, type MetroManifest, type TileSpan, type TileSpec } from './manifest';
-import { parseAppPolicy, type AppPolicy } from './templates';
+import { parseAppPolicy, withDefaultSize, type AppPolicy } from './templates';
 
 type TilePlacement = ({ id: string } | { title: string }) & { span?: TileSpan };
 type TileLayout = readonly TilePlacement[];
@@ -33,9 +33,14 @@ export function applyTileLayout(manifest: MetroManifest, layout: TileLayout | un
     const tile = manifest.tiles.find(({ id, content }) => 'id' in placement
       ? id === placement.id
       : 'title' in content && content.title === placement.title);
-    if (tile && !selected.has(tile.id)) {
-      selected.set(tile.id, placement.span ? { ...tile, span: placement.span } : tile);
+    if (!tile || selected.has(tile.id)) continue;
+    const { span } = placement;
+    if (!span) {
+      selected.set(tile.id, tile);
+      continue;
     }
+    const sizeOptions = tile.sizeOptions && tile.sizeOptions.length > 1 ? withDefaultSize(tile.sizeOptions, span) : tile.sizeOptions;
+    selected.set(tile.id, { ...tile, span, ...(sizeOptions ? { sizeOptions } : {}) });
   }
   return { ...manifest, tiles: [...selected.values()] };
 }

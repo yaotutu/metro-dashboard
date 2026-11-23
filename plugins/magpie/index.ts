@@ -1,7 +1,8 @@
 import { tileSizes, tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
 import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 import type { MetroManifest, TileSpec } from '../../src/lib/protocol/manifest';
-import { quotaTiles, sizeOptions, type QuotaAccount } from '../_shared/quota';
+import { templateSizeOptions } from '../../src/lib/protocol/templates';
+import { quotaTiles, type QuotaAccount } from '../_shared/quota';
 import { readMagpie, type UsageSummary } from './upstream';
 
 const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {
@@ -35,7 +36,7 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
   const [first, ...rest] = stats;
   const tiles: TileSpec[] = [];
   if (first) tiles.push({
-    id: 'magpie:usage', span: tileSizes.square, tone: 'magenta', sizeOptions: sizeOptions(['square', 'wide']),
+    id: 'magpie:usage', span: tileSizes.square, tone: 'magenta', sizeOptions: templateSizeOptions(tileSizes.square),
     content: {
       block: 'value', value: first.value, label: periodLabel, icon: 'activity', caption: first.label,
       flip: latest && { value: number.format(latest.value), unit: '次', label: `${latest.label} · 最近一天`, icon: 'calendar' },
@@ -43,8 +44,9 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
   });
   if (rest.length) {
     const square = rest.length === 4;
+    const span = square ? tileSizes.square : { ...tileSizes.square, compact: { columns: 4, rows: 1 } };
     tiles.push({
-      id: 'magpie:stats', span: square ? tileSizes.square : { ...tileSizes.square, compact: { columns: 4, rows: 1 } },
+      id: 'magpie:stats', span, sizeOptions: templateSizeOptions(span),
       content: {
         block: 'cluster', label: `Magpie · ${periodLabel}`, columns: 2, compactColumns: square ? 2 : 4,
         items: rest.map(({ label, value }, index) => ({
@@ -57,7 +59,7 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
   }
   if (latest) tiles.push({
     id: 'magpie:trend', span: wideChart,
-    sizeOptions: [{ id: 'wide', label: '宽', span: wideChart }, ...sizeOptions(['large', 'xl'])],
+    sizeOptions: templateSizeOptions(wideChart),
     content: {
       block: 'chart', title: '每日调用次数（近 14 天）', source: 'Magpie',
       unit: '次', valueLabel: '调用次数', latestSuffix: '单日', points,

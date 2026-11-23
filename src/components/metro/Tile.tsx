@@ -5,7 +5,11 @@ import { useTileEditing } from './TileEditContext';
 import { tileSpanStyle } from './TileGrid';
 import { tileSizes, type TileSpan, type TileTone } from './types';
 
-type Edge = 'left' | 'right' | 'top' | 'bottom';
+type TileTilt = { rotateX: number; rotateY: number; depth: number };
+
+function pressOffset(position: number, extent: number) {
+  return Math.max(-1, Math.min(1, (position / extent - .5) * 2));
+}
 
 export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 'accent', wallpaper = tone === 'accent', className = '' }: {
   children: ReactNode;
@@ -18,26 +22,41 @@ export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 
   order?: number;
   className?: string;
 }) {
-  const [edge, setEdge] = useState<Edge | null>(null);
+  const [tilt, setTilt] = useState<TileTilt | null>(null);
   const editing = useTileEditing();
-  const clear = () => setEdge(null);
+  const pressed = editing ? null : tilt;
+  const clear = () => setTilt(null);
 
   function press(event: PointerEvent<HTMLDivElement>) {
     if (editing) return;
     if (!event.isPrimary || event.button !== 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [data-no-tile-tilt]')) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width;
-    const y = (event.clientY - rect.top) / rect.height;
-    setEdge(x < 1 / 3 ? 'left' : x > 2 / 3 ? 'right' : y < 0.5 ? 'top' : 'bottom');
+    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+    if (!width || !height) return;
+    const x = pressOffset(event.clientX - left, width);
+    const y = pressOffset(event.clientY - top, height);
+    // Limit edge travel on wide and tall tiles. At the center only the depth changes.
+    setTilt({
+      rotateX: -y * Math.min(6, 800 / height),
+      rotateY: x * Math.min(6, 800 / width),
+      depth: -8 + 6 * Math.max(Math.abs(x), Math.abs(y)),
+    });
   }
 
   // Stable phases keep the same tiles from turning together, even after reordering.
   const phase = id ? [...id].reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0, 0) % 20 : order % 20;
   return (
-    <div className={`metro-tile${className ? ` ${className}` : ''}`} data-tile-item data-widget-id={id} data-tone={tone} data-photo-tile={wallpaper || undefined} data-wide={span.columns >= 4} data-edge={edge ?? undefined}
-      style={{ ...tileSpanStyle(span), '--tile-delay': `${Math.min(order, 9) * 22}ms`, '--flip-delay': `${phase * 480}ms` } as CSSProperties}
-      onPointerDown={press} onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear}>
+    <div className={`metro-tile${className ? ` ${className}` : ''}`} data-tile-item data-widget-id={id} data-tone={tone} data-photo-tile={wallpaper || undefined} data-pressed={!!pressed || undefined}
+      style={{
+        ...tileSpanStyle(span),
+        '--flip-delay': `${phase * 480}ms`,
+        ...(pressed && {
+          '--press-x': `${pressed.rotateX}deg`,
+          '--press-y': `${pressed.rotateY}deg`,
+          '--press-depth': `${pressed.depth}px`,
+        }),
+      } as CSSProperties}
+      onPointerDown={press} onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear} onLostPointerCapture={clear} onContextMenu={clear}>
       {children}
     </div>
   );

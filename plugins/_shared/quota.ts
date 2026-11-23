@@ -1,6 +1,6 @@
-import { tileSizes, tileTones, type TileIcon } from '../../src/components/metro/types';
+import { tileTones, type TileIcon } from '../../src/components/metro/types';
 import type { TileSpec } from '../../src/lib/protocol/manifest';
-import { sizeLabels } from '../../src/lib/protocol/templates';
+import { templateSizeOptions } from '../../src/lib/protocol/templates';
 
 export type QuotaWindow = {
   id: string;
@@ -16,10 +16,6 @@ export type QuotaAccount = {
   balance?: string;
   error?: string;
 };
-
-export function sizeOptions(ids: readonly (keyof typeof sizeLabels)[]) {
-  return ids.map((id) => ({ id, label: sizeLabels[id], span: tileSizes[id] }));
-}
 
 export function quotaTiles(accounts: readonly QuotaAccount[], options: {
   id: string;
@@ -37,11 +33,12 @@ export function quotaTiles(accounts: readonly QuotaAccount[], options: {
       }));
     const balance = account.balance?.trim();
     if (!items.length && !balance) return [];
+    const span = options.span(account, items.length);
     return [{
       id: `${options.id}:quota:${account.id}`,
-      span: options.span(account, items.length),
+      span,
       tone: tileTones[(options.toneOffset + index) % tileTones.length],
-      sizeOptions: sizeOptions(['square', 'wide', 'tall', 'large']),
+      sizeOptions: templateSizeOptions(span),
       content: {
         block: 'meters', title: account.name, source: options.name, items,
         icon: balance ? 'wallet' : options.icon, ...(balance ? { balance } : {}),
