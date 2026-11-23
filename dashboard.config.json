@@ -1,7 +1,16 @@
 {
   "title": "大模型额度仪表盘",
   "sources": [
-    { "app": "quota", "plugins": ["magpie", "google"], "mode": "page" },
-    { "app": "photos-example", "plugin": "photos" }
+    {
+      "app": "quota",
+      "plugins": ["magpie", "google"],
+      "mode": "page",
+      "tiles": [
+        { "id": "magpie:quota:magpie:codex", "span": "wide" },
+        { "title": "Gemini Models", "span": "square" },
+        { "title": "Gemini 4 Argon", "span": "square" }
+      ]
+    },
+    { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] }
   ]
 }

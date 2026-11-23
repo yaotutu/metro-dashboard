@@ -4,6 +4,12 @@
 export type TileDimensions = { columns: number; rows: number };
 export type TileSpan = TileDimensions & { compact?: TileDimensions };
 
+export function parseTileDimensions(columns: unknown, rows: unknown): TileDimensions | null {
+  if (typeof columns !== 'number' || typeof rows !== 'number') return null;
+  return Number.isInteger(columns) && Number.isInteger(rows)
+    && columns >= 1 && columns <= 12 && rows >= 1 && rows <= 12 ? { columns, rows } : null;
+}
+
 export const tileSizes = {
   small: { columns: 1, rows: 1 },
   square: { columns: 2, rows: 2 },

@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MAX_SOURCES } from '../protocol/manifest';
-import { parseAppPolicy, type AppPolicy } from '../protocol/templates';
+import { parseSourcePresentation, type SourcePresentation } from '../protocol/tile-layout';
 
 type SourceMode = 'page' | 'tile';
 
@@ -10,7 +10,7 @@ type SourceInput =
   | { kind: 'plugin'; url?: undefined; plugins: readonly string[]; format: 'json' };
 
 /** The server's resolved source config. Only public fields reach /api/sources. */
-export type ConfigSource = SourceInput & AppPolicy & {
+export type ConfigSource = SourceInput & SourcePresentation & {
   /** 'page' entries form the base; 'tile' entries append to it. */
   mode: SourceMode;
   /** Stable source ID used as the prefix for saved tile IDs. */
@@ -88,7 +88,7 @@ export function resolveDashboardConfig(raw: unknown, fallback = EMPTY_CONFIG): D
     if (seenIds.has(id) || seenInputs.has(inputKey)) continue;
     seenIds.add(id);
     seenInputs.add(inputKey);
-    sources.push({ ...input, ...parseAppPolicy(source), id, mode: mode === 'page' ? 'page' : 'tile' });
+    sources.push({ ...input, ...parseSourcePresentation(source), id, mode: mode === 'page' ? 'page' : 'tile' });
     if (sources.length >= MAX_SOURCES) break;
   }
   if (!sources.length) return fallback;

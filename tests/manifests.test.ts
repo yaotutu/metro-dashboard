@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadManifest, mergeTiles, parseSourcesPayload, payloadToManifest } from '../src/lib/dashboard/manifests';
-import { sameJson, sameTiles } from '../src/lib/protocol/manifest';
-import type { TileSpec } from '../src/lib/protocol/manifest';
+import { sameJson, type TileSpec } from '../src/lib/protocol/manifest';
+import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 
 const span = { columns: 2, rows: 2 };
 const tile = (id: string, value: string): TileSpec => ({ id, span, tone: 'accent', content: { block: 'text', title: id, text: value } });
@@ -28,14 +28,12 @@ test('mergeTiles reuses previous tile objects that did not change', () => {
   assert.equal(shortened[0], previous[1]);
 });
 
-test('sameJson / sameTiles compare structurally, order included', () => {
+test('sameJson compares structurally, including array length and order', () => {
   assert.ok(sameJson({ a: [1, { b: 2 }] }, { a: [1, { b: 2 }] }));
   assert.ok(!sameJson({ a: 1 }, { a: 2 }));
   assert.ok(!sameJson({ a: 1, b: 2 }, { a: 1 }));
+  assert.ok(!sameJson([1], [1, 2]));
   assert.ok(!sameJson([1, 2], [2, 1]));
-  assert.ok(sameTiles([tile('a', 'x')], [tile('a', 'x')]));
-  assert.ok(!sameTiles([tile('a', 'x')], [tile('a', 'x'), tile('b', 'y')]));
-  assert.ok(!sameTiles([tile('a', 'x')], [tile('b', 'x')]));
 });
 
 test('parseSourcesPayload validates what the server sent', () => {
@@ -70,6 +68,41 @@ test('payloadToManifest: full manifests pass through, app payloads resolve via t
   assert.ok(tile.content.block === 'text' && tile.content.source === 'NAS');
   // Neither lane → throws.
   assert.throws(() => payloadToManifest({ hello: 1 }, source), /neither/);
+});
+
+test('a configured tile list selects, orders and resizes both manifest and app tiles', () => {
+  const { sources: [registered] } = resolveDashboardConfig({ sources: [{ plugin: 'example', tiles: [
+    { title: 'Gemini', span: 'square' },
+    { id: 'unavailable' },
+    { id: 'codex', span: 'wide' },
+    { id: 'gemini', span: 'large' },
+    { id: 'usage', title: 'Usage', span: 'large' },
+    null,
+  ] }] });
+  const source = parseSourcesPayload({ sources: [{ id: registered.id, tiles: registered.tiles }] })?.sources[0];
+  assert.ok(source);
+  const manifest = {
+    version: 1,
+    refreshMs: 15_000,
+    tiles: [tile('usage', 'hidden'), tile('claude', 'hidden'), tile('codex', 'balance'), {
+      ...tile('gemini', 'quota'),
+      span: { columns: 3, rows: 2, compact: span },
+      content: { block: 'text', title: 'Gemini', text: 'quota' },
+    }],
+  };
+  const selected = payloadToManifest(manifest, source);
+  assert.equal(selected.refreshMs, 15_000);
+  assert.deepEqual(selected.tiles.map(({ id, span }) => [id, span]), [
+    ['gemini', { columns: 2, rows: 2 }],
+    ['codex', { columns: 4, rows: 2 }],
+  ]);
+  assert.deepEqual(payloadToManifest(manifest, { ...source, tiles: [] }).tiles, []);
+  assert.equal(payloadToManifest(manifest, { id: 'example' }).tiles.length, 4);
+
+  const photograph = { tiles: [{ id: 'photo', template: 'photo', data: { images: [{ src: '/photos/cover.jpg' }] } }] };
+  const [photo] = payloadToManifest(photograph, { id: 'example', tiles: [{ id: 'photo', span: { columns: 4, rows: 4 } }] }).tiles;
+  assert.equal(photo.content.block, 'photo');
+  assert.deepEqual(photo.span, { columns: 4, rows: 4 });
 });
 
 test('a degraded JSON feed still supplies its available tiles', async (t) => {

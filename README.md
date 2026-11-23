@@ -1,6 +1,6 @@
 # Metro Dashboard（LLM 额度总览）
 
-一个 Next.js 看板服务，采用 Windows Phone 开始屏幕风格的磁贴。服务同时提供网页、同源 API 和采集插件。默认启用 Magpie、Google 和照片插件，展示 LLM 额度、用量和四张风景照。
+一个 Next.js 看板服务，采用 Windows Phone 开始屏幕风格的磁贴。服务同时提供网页、同源 API 和采集插件。默认启用 Magpie、Google 和照片插件，展示 Codex、Gemini 额度和四张风景照。
 
 ## 运行
 
@@ -53,8 +53,17 @@ export default {
 {
   "title": "大模型额度仪表盘",
   "sources": [
-    { "app": "quota", "plugins": ["magpie", "google"], "mode": "page" },
-    { "app": "photos-example", "plugin": "photos" },
+    {
+      "app": "quota",
+      "plugins": ["magpie", "google"],
+      "mode": "page",
+      "tiles": [
+        { "id": "magpie:quota:magpie:codex", "span": "wide" },
+        { "title": "Gemini Models", "span": "square" },
+        { "title": "Gemini 4 Argon", "span": "square" }
+      ]
+    },
+    { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] },
     { "app": "ci", "url": "http://ci.internal/tiles.json", "name": "构建" }
   ]
 }
@@ -67,14 +76,17 @@ export default {
 | `url` | 接入已有的 HTTP JSON 数据源。可信、自包含的 `.js` 和 `.mjs` 源也可接入，模块在浏览器执行 |
 | `mode` | `page` 构成墙的基底，`tile` 在后面追加磁贴，默认为 `tile` |
 | `app`、`name`、`tone`、`size` | 应用身份、名称、固定色相和模板的默认尺寸 |
+| `tiles` | 按数组顺序选择该源的磁贴，可为每块指定 `span`。省略时显示该源的全部磁贴，空数组隐藏该源的全部磁贴 |
+
+`tiles` 的每项用源返回的 `id`（无需加 `app` 前缀）或磁贴的精确 `title` 选择，推荐使用稳定的 `id`。上游只提供按位置编号的 Google 分组，默认配置按标题选择。`span` 可用 `square`、`wide`、`large` 等标准尺寸，也可直接填写 `{ "columns": 4, "rows": 4 }`。这些是看板的默认布局，浏览器里保存的排序和有效尺寸覆盖仍然优先。采集插件继续提供自己支持的数据。
 
 每条源选择 `plugin`、`plugins` 或 `url` 中的一种。墙按文件修改时间热加载，页面每分钟或重新可见时检查源列表。可通过 `DASHBOARD_CONFIG` 选择另一份 JSON 配置，`"sources": []` 表示空墙。所有上游请求由服务端发起，手机只访问看板。
 
 ## 开始屏幕与照片
 
-竖屏只上下滚动，横屏有两排并只左右滚动。默认额度总览优先显示 Codex 和 Gemini，MiniMax 的完整配额收在一块方砖里。带重置时间的额度砖可以整砖翻面，趋势砖可展开坐标轴和数据表。拖拽和尺寸设置保存在浏览器本地。点磁贴上的播放控件可暂停动态磁贴，系统的减少动态设置同样生效。
+默认额度总览显示一块 Codex 和两块 Gemini 额度砖。常见横屏下 Codex 在左上，两块 Gemini 并排在左下，照片在右侧跨两排（`4×4`）。手机竖屏下 Codex 独占首行，两块 Gemini 并排，照片在下方占满一行的宽度。内容超出一屏时，竖屏只上下滚动，横屏只左右滚动。带重置时间的额度砖可以整砖翻面。拖拽和尺寸设置保存在浏览器本地。点磁贴上的播放控件可暂停动态磁贴，系统的减少动态设置同样生效。
 
-默认的「照片」砖轮播山湖、沙丘、海边灯塔和林间瀑布。竖屏向下、横屏向右滚动可看到。照片铺满砖面，中砖和宽砖有多图时缓慢移动取景，再淡入下一张。单图和小砖静态显示。素材见 [CC0 图片署名](./public/photos/example/credits.txt)。
+默认的「照片」砖轮播山湖、沙丘、海边灯塔和林间瀑布。照片铺满砖面，中、宽、大砖有多图时缓慢移动取景，再淡入下一张。单图和小砖静态显示。素材见 [CC0 图片署名](./public/photos/example/credits.txt)。
 
 1. 把照片放在 `public/photos/`，支持 JPG、PNG、WebP 和 AVIF。生产环境新增静态图片后，重启服务以读取新路径。
 2. 编辑 `public/examples/photo-app.json` 的 `data.images`，按顺序放入最多九个 `{ "src": "/photos/文件.jpg", "alt": "照片描述" }`。`data.cover` 可指定小砖封面。已启用的照片会随数据轮询更新。

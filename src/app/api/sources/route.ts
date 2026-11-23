@@ -13,6 +13,6 @@ export async function GET() {
   const { title, sources } = readDashboardConfig();
   return Response.json({
     title,
-    sources: sources.map(({ id, format, name, tone, size }) => ({ id, format, name, tone, size })),
+    sources: sources.map(({ id, format, name, tone, size, tiles }) => ({ id, format, name, tone, size, tiles })),
   }, { headers: NO_STORE });
 }

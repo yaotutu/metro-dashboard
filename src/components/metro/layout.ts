@@ -1,4 +1,4 @@
-import { isSameSpan, type MetroEntry, type TileSpan } from './types';
+import { isSameSpan, parseTileDimensions, type MetroEntry, type TileSpan } from './types';
 
 /** What the user rearranged, persisted locally: tile order and size overrides. */
 export type MetroLayout = { order: string[]; spans: Record<string, TileSpan> };
@@ -59,16 +59,9 @@ export function loadSaved(raw: string | null): MetroLayout {
 function toSpan(value: unknown): TileSpan | null {
   if (typeof value !== 'object' || value === null) return null;
   const { columns, rows, compact } = value as Record<string, unknown>;
-  const base = toDimensions(columns, rows);
+  const base = parseTileDimensions(columns, rows);
   if (!base) return null;
   if (compact === undefined) return base;
   const small = toSpan(compact);
   return small ? { columns: base.columns, rows: base.rows, compact: { columns: small.columns, rows: small.rows } } : null;
-}
-
-function toDimensions(columns: unknown, rows: unknown): { columns: number; rows: number } | null {
-  return Number.isInteger(columns) && Number.isInteger(rows)
-    && (columns as number) >= 1 && (columns as number) <= 12 && (rows as number) >= 1 && (rows as number) <= 12
-    ? { columns: columns as number, rows: rows as number }
-    : null;
 }

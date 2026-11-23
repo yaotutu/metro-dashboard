@@ -1,5 +1,6 @@
-import { appPayloadToManifest, parseAppPolicy, type AppPolicy } from '../protocol/templates';
+import { appPayloadToManifest } from '../protocol/templates';
 import { MAX_SOURCES, sameJson, unwrapManifestPayload, type MetroManifest, type TileSpec } from '../protocol/manifest';
+import { applyTileLayout, parseSourcePresentation, type SourcePresentation } from '../protocol/tile-layout';
 
 /** Public source metadata. The server keeps plugin IDs and upstream URLs private. */
 export type ManifestSource = {
@@ -7,7 +8,7 @@ export type ManifestSource = {
   id: string;
   /** json (default) or js — an ES module whose default export (or export function) returns a manifest or app payload. */
   format?: 'json' | 'js';
-} & AppPolicy;
+} & SourcePresentation;
 
 /**
  * Validate what /api/sources served — same rules the server applies, for
@@ -24,7 +25,7 @@ export function parseSourcesPayload(raw: unknown): { title?: string; sources: re
     const source = entry as Record<string, unknown>;
     const { id, format } = source;
     if (typeof id !== 'string' || !id) continue;
-    sources.push({ id, format: format === 'js' ? 'js' : 'json', ...parseAppPolicy(source) });
+    sources.push({ id, format: format === 'js' ? 'js' : 'json', ...parseSourcePresentation(source) });
     if (sources.length >= MAX_SOURCES) break;
   }
   if (!sources.length && w.sources.length) return null;
@@ -38,12 +39,10 @@ export function parseSourcesPayload(raw: unknown): { title?: string; sources: re
  *   template catalog and the app's registered policy fill in everything visual.
  */
 export function payloadToManifest(payload: unknown, source: ManifestSource): MetroManifest {
-  if (typeof payload === 'object' && payload !== null && ('version' in payload || 'payload' in payload)) {
-    return unwrapManifestPayload(payload);
-  }
-  const app = appPayloadToManifest(payload, source);
-  if (!app) throw new Error('payload is neither a manifest nor an app tile list');
-  return app;
+  const isManifest = typeof payload === 'object' && payload !== null && ('version' in payload || 'payload' in payload);
+  const manifest = isManifest ? unwrapManifestPayload(payload) : appPayloadToManifest(payload, source);
+  if (!manifest) throw new Error('payload is neither a manifest nor an app tile list');
+  return applyTileLayout(manifest, source.tiles);
 }
 
 /**

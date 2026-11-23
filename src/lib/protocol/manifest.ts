@@ -9,7 +9,7 @@
  * Everything crossing this boundary is untrusted: use parseManifest(), which keeps
  * only well-formed tiles so one malformed entry can never break the wall.
  */
-import { tileIcons, tileSizes, tileTones, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
+import { parseTileDimensions, tileIcons, tileSizes, tileTones, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
 
 export type { TileIcon, TileSpan, TileTone };
 
@@ -83,15 +83,13 @@ export function sanitizeRefreshMs(v: unknown): number | undefined {
   return isFiniteNumber(v) && v >= MIN_REFRESH_MS && v <= 3_600_000 ? v : undefined;
 }
 
-function parseSpan(v: unknown): TileSpan | null {
+export function parseSpan(v: unknown): TileSpan | null {
   if (typeof v === 'string' && SIZE_IDS.has(v)) return tileSizes[v as TileSizeId];
   if (typeof v !== 'object' || v === null) return null;
   const dims = (o: unknown) => {
     if (typeof o !== 'object' || o === null) return null;
     const { columns, rows } = o as Record<string, unknown>;
-    return Number.isInteger(columns) && Number.isInteger(rows)
-      && (columns as number) >= 1 && (columns as number) <= 12 && (rows as number) >= 1 && (rows as number) <= 12
-      ? { columns: columns as number, rows: rows as number } : null;
+    return parseTileDimensions(columns, rows);
   };
   const base = dims(v);
   if (!base) return null;
@@ -301,9 +299,4 @@ export function sameJson(a: unknown, b: unknown): boolean {
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
   return aKeys.every((key) => key in right && sameJson(left[key], right[key]));
-}
-
-/** True when two tile lists are structurally identical, in the same order. */
-export function sameTiles(a: readonly TileSpec[], b: readonly TileSpec[]): boolean {
-  return a === b || (a.length === b.length && a.every((tile, index) => sameJson(tile, b[index])));
 }
