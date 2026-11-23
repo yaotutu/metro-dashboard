@@ -104,7 +104,9 @@ body {
 .notice-content small { margin-block-start: auto; font-size: var(--tile-font-meta); }
 
 .trend-tile { --tile-background: var(--trend); --tile-color: var(--chart-ink); --tile-secondary: var(--chart-muted); }
-.trend-content { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; }
+/* Expanded details reserve whole rows instead of stretching the shared grid. */
+.trend-tile:has(.trend-content:not([data-view='glance'])) { --tile-min-rows: 4; }
+.trend-content { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; }
 .trend-content[data-view='glance'] {
   --ticker-min-height: 50px;
   grid-template-columns: minmax(78px, .8fr) minmax(0, 2.2fr);
@@ -128,7 +130,7 @@ body {
 @media (prefers-reduced-motion: reduce) { .motion-toggle { display: none; } }
 .chart-tooltip { background: var(--canvas); color: var(--ink); padding: 4px 7px; white-space: nowrap; font-size: max(11px, var(--tile-font-meta)); }
 .chart-hatching { stroke: var(--chart-ink); }
-.trend-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.trend-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; overflow-y: auto; }
 .trend-table-wide { display: none; }
 :is(.trend-tables, .trend-table-wide) table { border-collapse: collapse; width: 100%; font-size: max(11px, var(--tile-font-meta)); align-self: start; }
 :is(.trend-tables, .trend-table-wide) :is(th, td) { padding: 2px 0; border-bottom: 1px solid var(--line); font-weight: 400; white-space: nowrap; }
@@ -149,8 +151,6 @@ body {
 }
 
 @media (orientation: landscape) {
-  .start-mosaic > .trend-tile:has(.trend-content:not([data-view='glance'])) { grid-row: span var(--target-rows); }
-  .trend-content { height: 100%; }
   .trend-chart { min-height: 0; }
   .trend-tables { display: none; }
   .trend-table-wide { display: block; min-width: 0; align-self: start; overflow: auto hidden; touch-action: pan-x pinch-zoom; }
