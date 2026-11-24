@@ -1,6 +1,6 @@
 import { crossTracks } from '../../components/metro/tile-sizing';
 import { isSameSpan, tileIcons, tileSizes, tileTones, type MetroSizeOption, type TileIcon, type TileTone } from '../../components/metro/types';
-import { MANIFEST_VERSION, MAX_TILES, parseMetersBlock, parsePhotoBlock, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileSpan } from './manifest';
+import { MANIFEST_VERSION, MAX_TILES, parseMetersBlock, parsePhotoBlock, parseTileNotification, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileNotification, type TileSpan } from './manifest';
 
 /**
  * The simplified producer contract: a business service states *what it has and
@@ -115,21 +115,23 @@ const parseIcon = (v: unknown): TileIcon | undefined => (typeof v === 'string' &
 const spanFor = (template: TileTemplate, size: keyof typeof tileSizes): TileSpan =>
   template.id === 'chart' && size === 'wide' ? { columns: 6, rows: 2 } : tileSizes[size];
 
-type AppTile = { id: string; template: TileTemplateId; title?: string; icon?: TileIcon; data: Record<string, unknown> };
+type AppTile = { id: string; template: TileTemplateId; title?: string; icon?: TileIcon; data: Record<string, unknown>; notification?: TileNotification };
 
 export type AppPayload = { refreshMs?: number; tiles: readonly AppTile[] };
 
 /** Validate one untrusted app tile record. */
 function parseAppTile(v: unknown): AppTile | null {
   if (typeof v !== 'object' || v === null) return null;
-  const { id, template, title, data, icon } = v as Record<string, unknown>;
+  const { id, template, title, data, icon, notification } = v as Record<string, unknown>;
   if (!isString(id) || !isString(template) || !TEMPLATES.some(({ id: known }) => known === template)) return null;
   if (typeof data !== 'object' || data === null) return null;
   const parsedIcon = parseIcon(icon);
+  const parsedNotification = parseTileNotification(notification);
   return {
     id, template: template as TileTemplateId, data: data as Record<string, unknown>,
     ...(isString(title) ? { title } : {}),
     ...(parsedIcon ? { icon: parsedIcon } : {}),
+    ...(parsedNotification ? { notification: parsedNotification } : {}),
   };
 }
 
@@ -220,6 +222,7 @@ export function appPayloadToManifest(payload: unknown, policy: AppPolicy = {}): 
       span,
       tone: policy.tone ?? tileTones[index % tileTones.length],
       sizeOptions: templateSizeOptions(span),
+      ...(tile.notification ? { notification: tile.notification } : {}),
       content,
     }];
   }).slice(0, MAX_TILES);

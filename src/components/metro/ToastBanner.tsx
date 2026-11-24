@@ -83,5 +83,5 @@ export function ToastStack({ items, onDismiss, onActivate }: {
 }) {
   const active = items[0];
   if (!active) return null;
-  return <ToastBanner key={active.id} toast={active} onDismiss={onDismiss} onActivate={onActivate} />;
+  return <ToastBanner key={active.id} toast={active} onDismiss={onDismiss} onActivate={active.passive ? undefined : onActivate} />;
 }

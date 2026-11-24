@@ -181,6 +181,22 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 
 完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text` 和 `photo`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](../src/lib/protocol/manifest.ts) · [模块示例](../public/examples/hello-manifest.js)
 
+### 给磁贴加通知
+
+App payload 和 Manifest 都可以在单块磁贴上添加可选的 `notification`，与 `data` 或 `content` 同级。推送接口也接受同样的字段，与 `data` 同级。
+
+```json
+{
+  "id": "queue-display",
+  "template": "note",
+  "title": "候诊叫号",
+  "data": { "text": "叫号规则已更新" },
+  "notification": { "id": "queue-rules-3", "kind": "info", "title": "叫号规则已更新", "text": "候诊叫号" }
+}
+```
+
+`kind` 可用 `info`（普通更新）、`warning`（注意）、`critical`（严重）或 `recovered`（已恢复）。`id` 在该磁贴内标识一次事件，同一事件重复轮询时沿用原 ID。已显示的磁贴收到新通知 ID 时，首页顶部横条约 7 秒后自行收起。磁贴首次加载时直接显示业务内容。需要常驻的状态、详情或最后确认时间由来源写入磁贴内容，确认恢复时可以同时发一条 `recovered` 通知。
+
 ## 控制看板显示什么
 
 | 配置 | 作用 |

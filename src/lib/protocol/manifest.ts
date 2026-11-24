@@ -42,6 +42,14 @@ export type ContentBlock =
 
 export type TileSizeOption = { id: string; label: string; span: TileSpan };
 
+export type TileNotification = {
+  /** Stable across reads. Use a new id for each occurrence. */
+  id: string;
+  kind: 'info' | 'warning' | 'critical' | 'recovered';
+  title: string;
+  text?: string;
+};
+
 /** One tile in a manifest: identity, size, hue, and the content block to render. */
 export type TileSpec = {
   /** Unique within the manifest; the client prefixes it with the source id. */
@@ -50,6 +58,7 @@ export type TileSpec = {
   tone?: TileTone;
   /** Sizes the resize picker may offer; omit for tiles that cannot resize. */
   sizeOptions?: TileSizeOption[];
+  notification?: TileNotification;
   content: ContentBlock;
 };
 
@@ -95,6 +104,15 @@ export function parseSpan(v: unknown): TileSpan | null {
   if (!base) return null;
   const compact = dims((v as Record<string, unknown>).compact);
   return compact ? { ...base, compact } : base;
+}
+
+export function parseTileNotification(raw: unknown): TileNotification | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { id, kind, title, text } = raw as Record<string, unknown>;
+  if (!isString(id) || !id.trim() || !isString(title) || !title.trim()) return undefined;
+  if (kind !== 'info' && kind !== 'warning' && kind !== 'critical' && kind !== 'recovered') return undefined;
+  if (text !== undefined && typeof text !== 'string') return undefined;
+  return { id, kind, title, ...(isString(text) ? { text } : {}) };
 }
 
 const parseIcon = (v: unknown): TileIcon | undefined => (typeof v === 'string' && ICONS.has(v) ? v as TileIcon : undefined);
@@ -241,16 +259,18 @@ export function parseManifest(payload: unknown): MetroManifest | null {
   if (w.version !== MANIFEST_VERSION || !Array.isArray(w.tiles)) return null;
   const tiles = w.tiles.flatMap((raw): TileSpec[] => {
     if (typeof raw !== 'object' || raw === null) return [];
-    const { id, span, tone, sizeOptions, content } = raw as Record<string, unknown>;
+    const { id, span, tone, sizeOptions, content, notification } = raw as Record<string, unknown>;
     const parsedSpan = parseSpan(span);
     const parsedContent = parseContent(content);
     const parsedTone = parseTone(tone);
     const parsedOptions = parseSizeOptions(sizeOptions);
+    const parsedNotification = parseTileNotification(notification);
     if (!isString(id) || !parsedSpan || !parsedContent) return [];
     return [{
       id, span: parsedSpan, content: parsedContent,
       ...(parsedTone ? { tone: parsedTone } : {}),
       ...(parsedOptions ? { sizeOptions: parsedOptions } : {}),
+      ...(parsedNotification ? { notification: parsedNotification } : {}),
     }];
   }).slice(0, MAX_TILES);
   const refreshMs = sanitizeRefreshMs(w.refreshMs);

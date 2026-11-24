@@ -66,6 +66,8 @@ export type ToastEvent = {
   title: string;
   text: string;
   severity?: 'warning' | 'critical';
+  /** Display on signage without taking pointer input. */
+  passive?: boolean;
   /** Tile to pulse when the toast is activated, the way a tap opened the app. */
   tileId?: string;
 };

@@ -66,6 +66,8 @@ petrol crimson orange magenta`（七种，已做色觉可分性校验）。
 
 动画对照 Windows Phone 三模板：Flip 翻面（gauge/stat）、Cycle 照片轮播（photo）、Iconic 静态小砖（stats）。趋势砖上下轮换最新值和峰值。全部尊重系统「减少动态」设置。
 
+任何模板可在磁贴记录上提供 `notification: { id, kind, title, text? }`，与 `data` 同级。固定同一次事件的 `id`。`info` 用于普通更新，`warning` 和 `critical` 用于异常，`recovered` 用于已确认恢复。需要持续显示的状态写入磁贴自己的 `data`。
+
 ## 注册（平台侧登记，身份由平台发）
 
 新采集逻辑写在 `plugins/nas/index.ts`，默认导出 `CollectionPlugin`，由 `collect({ signal })` 返回 payload。再在仓库根 `dashboard.config.json` 的 `sources` 加一条。完整步骤和可运行示例见 [看板使用与数据接入](../../../docs/data-sources.md)。

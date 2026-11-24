@@ -99,7 +99,7 @@ export function DashboardWall({ tiles, title, loading = false, failed = false, p
     setToastQueue((queue) => [...queue, ...events.map((event) => ({ ...event, id: `${event.id}#${++toastSeq.current}` }))]);
   }, []);
 
-  // Data events raise Windows Phone toasts: meter items crossing into low or exhausted.
+  // Tile notifications and meter threshold crossings share the same Toast queue.
   const prevTiles = useRef(tiles);
   useEffect(() => {
     pushToasts(diffToastEvents(prevTiles.current, tiles));

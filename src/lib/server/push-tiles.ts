@@ -11,7 +11,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tileIcons, tileTones, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
-import { parseSpan, type TileSpec } from '../protocol/manifest';
+import { parseSpan, parseTileNotification, type TileSpec } from '../protocol/manifest';
 import { appPayloadToManifest, tileTemplateCatalog, withDefaultSize, type TileTemplateId } from '../protocol/templates';
 
 export type PushAppearance = {
@@ -141,10 +141,13 @@ export function resolvePushedTile(slot: PushTileSlot, body: unknown): TileSpec {
   if (w.span !== undefined && !parseSpan(w.span)) {
     throw new PushError(400, 'span 不合法：使用 small/square/wide/tall/large/xl 或 { "columns": 1-12, "rows": 1-12 }');
   }
-  const { id, token, tokenEnv, staleAfterMs, ...slotDefaults } = slot;
-  const appearance: PushAppearance = { ...slotDefaults, ...appearanceFrom(w) };
+  const appearance = { ...appearanceFrom(slot), ...appearanceFrom(w) };
   if (!appearance.template) {
     throw new PushError(400, `缺少 template：推送体或磁砖默认配置里至少指定一个（${[...TEMPLATES].join('/')}）`);
+  }
+  const notification = parseTileNotification(w.notification);
+  if (w.notification !== undefined && !notification) {
+    throw new PushError(400, 'notification 必须包含 id、kind 和 title，可选 text');
   }
   const data = typeof w.data === 'object' && w.data !== null ? w.data : {};
   const manifest = appPayloadToManifest({
@@ -153,6 +156,7 @@ export function resolvePushedTile(slot: PushTileSlot, body: unknown): TileSpec {
       ...(appearance.title ? { title: appearance.title } : {}),
       ...(appearance.icon ? { icon: appearance.icon } : {}),
       data: data as Record<string, unknown>,
+      ...(notification ? { notification } : {}),
     }],
   }, { name: appearance.title ?? slot.id });
   if (!manifest || manifest.tiles.length === 0) {
