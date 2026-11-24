@@ -11,7 +11,7 @@ const DISMISS_DRAG = 36;
 function ToastBanner({ toast, onDismiss, onActivate }: {
   toast: ToastEvent;
   onDismiss(id: string): void;
-  onActivate(tileId?: string): void;
+  onActivate?(tileId?: string): void;
 }) {
   const [leaving, setLeaving] = useState(false);
   const [drag, setDrag] = useState(0);
@@ -54,15 +54,17 @@ function ToastBanner({ toast, onDismiss, onActivate }: {
   return (
     <div
       className={`toast${leaving ? ' toast-out' : ''}`}
-      role="status"
+      role={toast.severity === 'critical' ? 'alert' : 'status'}
+      data-severity={toast.severity}
+      data-passive={onActivate ? undefined : true}
       style={drag ? { transform: `translateY(${drag}px)` } : undefined}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
-      onClick={() => {
+      onPointerDown={onActivate && onPointerDown}
+      onPointerMove={onActivate && onPointerMove}
+      onPointerUp={onActivate && onPointerUp}
+      onPointerCancel={onActivate && onPointerUp}
+      onClick={onActivate && (() => {
         if (!moved.current) onActivate(toast.tileId);
-      }}
+      })}
     >
       <TileGlyph icon={toast.icon} className="toast-icon" aria-hidden="true" />
       <p className="toast-body">
@@ -77,7 +79,7 @@ function ToastBanner({ toast, onDismiss, onActivate }: {
 export function ToastStack({ items, onDismiss, onActivate }: {
   items: readonly ToastEvent[];
   onDismiss(id: string): void;
-  onActivate(tileId?: string): void;
+  onActivate?(tileId?: string): void;
 }) {
   const active = items[0];
   if (!active) return null;

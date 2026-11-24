@@ -433,6 +433,13 @@
   user-select: none;
   animation: toast-in 360ms var(--motion-out, ease-out);
 }
+.toast[data-passive='true'] {
+  pointer-events: none;
+  padding-block: max(8px, env(safe-area-inset-top)) 8px;
+  line-height: 1.2;
+}
+.toast[data-severity='critical'] { background: #9b0026; border-color: #b13650; }
+.toast[data-severity='warning'] { border-color: #b77942; }
 @keyframes toast-in {
   0% { transform: translateY(-110%); }
   78% { transform: translateY(2.5%); }
@@ -462,7 +469,11 @@
   .toast-out { transition: none; }
   .tile-pulse { animation: none; }
 }
+@media (forced-colors: active) {
+  .toast[data-passive='true'] { border: 1px solid CanvasText; }
+}
+@media print { .toast { display: none; } }
 @media print, (forced-colors: active) {
-  .start-appbar, .toast { display: none; }
+  .start-appbar, .toast:not([data-passive='true']) { display: none; }
   .metro-screen[data-wallpaper='true'] :is(.metro-tile[data-photo-tile='true'], .flip-face) { background-image: none; }
 }

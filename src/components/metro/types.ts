@@ -65,6 +65,7 @@ export type ToastEvent = {
   icon: TileIcon;
   title: string;
   text: string;
+  severity?: 'warning' | 'critical';
   /** Tile to pulse when the toast is activated, the way a tap opened the app. */
   tileId?: string;
 };
