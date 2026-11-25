@@ -12,6 +12,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - 看板只运行一个服务，绑定 `0.0.0.0:17342` 供局域网访问。开发、验证和生产共用该端口。用 `pnpm dev` 开发，生产用 `pnpm build` 后 `pnpm start`。
 - 重启前先确认旧进程属于本项目，停止后等监听释放，再在同一端口启动。如果端口被其他项目占用，报告冲突并保留该进程。
+- 改了样式却没生效时，先确认构建产物是新的：Turbopack 偶尔沿用旧的 CSS chunk，删掉 `.next` 再 `pnpm build`。
 
 ## 数据接入与改动边界
 

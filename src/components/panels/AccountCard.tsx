@@ -78,7 +78,7 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
   ].join('，');
 
   return (
-    <article className="account-content" data-brief={!showUsed} data-narrow={dimensions.columns === 1} aria-label={`${[title, source].filter(Boolean).join(' · ')}${lowCount ? `，${lowCount} 项余量低` : ''}`}>
+    <article className="tile-view account-content" data-brief={!showUsed} data-narrow={dimensions.columns === 1} aria-label={`${[title, source].filter(Boolean).join(' · ')}${lowCount ? `，${lowCount} 项余量低` : ''}`}>
       <FlipFaces fullTile className="account-flip" description={summary} front={face}
         back={visibleResets.length ? (
           <>

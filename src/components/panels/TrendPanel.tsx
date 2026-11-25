@@ -46,7 +46,7 @@ export default function TrendPanel({ spec, span, motionControl }: { spec: Extrac
   const readout = <LiveValue value={latestReading}>{latestValue}{unit && <small>{unitText}</small>}</LiveValue>;
 
   return (
-    <section ref={panel} className="trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view} data-density={density}
+    <section ref={panel} className="tile-view trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view} data-density={density}
       data-no-tile-tilt={!glance || undefined}>
       {!glance && <h2 className="trend-detail-title" title={`${title}${unitText}`}>{title}{unit && <span> · {unit}</span>}</h2>}
       {summary && <div className="trend-summary">

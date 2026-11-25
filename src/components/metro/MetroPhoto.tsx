@@ -170,7 +170,7 @@ export function MetroPhoto({ title, images, cover, span, controls }: {
   }, [playlistKey, cycle]);
 
   return (
-    <figure className="photo-content" data-controls={controls != null}>
+    <figure className="tile-view photo-content" data-controls={controls != null}>
       <ImageIcon className="photo-placeholder tile-glyph" size={24} aria-hidden="true" />
       <div className="photo-film" ref={viewportRef} />
       <figcaption className={small ? 'sr-only' : 'tile-caption photo-caption'}>{title}</figcaption>

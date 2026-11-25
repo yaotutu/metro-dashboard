@@ -27,6 +27,24 @@
 
 默认配置中的 `quota` 和 `photos-example` 是浏览器看到的两个**源 ID**。`quota` 在服务端组合 Magpie、Google 两个插件，`photos-example` 运行照片插件。插件按自己的 ID 缓存，客户端按源 ID 请求和保存磁贴。
 
+## 磁砖的分层
+
+磁砖是层层嵌套的，每层只管自己那件事：
+
+| 层 | 谁写 | 管什么 |
+| --- | --- | --- |
+| 墙 | `src/components/metro/MetroStart.tsx` | 网格、排列、编辑模式、动效、背景 |
+| 磁砖 | `src/components/metro/Tile.tsx` | 同一个方块：底色、内缩、字号与图标令牌、入场、按压、拖拽 |
+| 视图 | `src/components/panels/` | 每种磁贴自己画的那块区域（额度卡、趋势图、照片） |
+
+底层能力只有一处，新加磁贴类型不重写：
+
+- **内缩**：`padding` 只在磁贴外壳声明一次（`var(--tile-inset, var(--tile-pad))`）。磁贴类型要改内缩就写 `--tile-inset`——照片和整面翻面写 `0`，数值小砖写更紧的值。
+- **视图**：面板根节点都带 `.tile-view`（填满内容盒、不撑破、不溢出），面板只管自己的排版。
+- **字号与图标**：只用 `--tile-font-*` 和 `--tile-glyph-*`。
+
+换句话说：底层是同一个方块，各自声明需要的大小尺寸，差异只在上方自己绘制的那块视图。
+
 ## 插件边界
 
 `plugins/<id>/index.ts` 默认导出 `CollectionPlugin`。核心只依赖插件输出的 App payload 或 Metro Manifest v1。上游 API、凭证、解析和该数据源的业务规则由插件持有。Magpie 管理 Codex、MiniMax 等网关额度和用量，Google 管理 Antigravity/Gemini 额度，照片插件读取本地播放列表。额度插件可复用 `plugins/_shared/` 中的展示映射。

@@ -27,7 +27,7 @@ export function MetroStat({ stat, span, variant = 'headline', controls }: {
   const brief = columns === 1 || rows === 1;
   if (variant === 'iconic' && !alternate) {
     return (
-      <div className="stat-content" title={`${title} · ${reading(primary)}`}>
+      <div className="tile-view stat-content" title={`${title} · ${reading(primary)}`}>
         <span className="sr-only">{title}{primary.label ? ` · ${primary.label}` : ''}</span>
         <LiveValue className="stat-value" value={reading(primary)}>{primary.value}{primary.unit && <small> {primary.unit}</small>}</LiveValue>
         <div className="stat-caption" aria-hidden="true">
@@ -57,7 +57,7 @@ export function MetroStat({ stat, span, variant = 'headline', controls }: {
     );
   };
   return (
-    <div className="metric-content" data-brief={brief} data-controls={controls != null}>
+    <div className="tile-view metric-content" data-brief={brief} data-controls={controls != null}>
       <FlipFaces fullTile description={description} front={content(primary)} back={alternate && content(alternate, true)} />
       {controls && <div className="tile-motion-controls">{controls}</div>}
     </div>

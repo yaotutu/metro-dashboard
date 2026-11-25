@@ -11,17 +11,32 @@
 
 ## 分层约定
 
-- **库层（本目录）**：磁贴外壳、网格、动效、编辑模式、通知、进度——所有"Windows Phone 的东西"。
-- **应用层（`src/components`、`src/lib/dashboard`）**：把业务数据映射成 `MetroEntry[]`，
-  并用 render 函数决定每块磁贴里放什么内容。内容组件（额度卡、趋势图）留在应用层，
-  通用数值磁贴直接用库里的 `MetroStat`。
+磁砖是层层嵌套的，每一层只管自己那件事：
+
+```text
+墙 MetroStart          网格、排列、编辑模式、动效、背景
+  └── 磁砖 Tile        同一个方块：底色、内缩、字号令牌、入场、按压、拖拽
+        └── 视图 .tile-view   面板自己的区域：填满内容盒，内部自己排版
+```
+
+- **库层（本目录）**：墙、磁砖外壳、字号与图标令牌、动效、编辑模式、通知、进度——所有"Windows Phone 的东西"。
+- **视图层（`src/components/panels/`）**：每种磁贴自己的视图：额度卡、趋势图、照片。
+- **应用层（`src/lib/dashboard`）**：把业务数据映射成 `MetroEntry[]`，
+  并用 render 函数决定每块磁贴里放什么内容。通用数值磁贴直接用库里的 `MetroStat`。
+
+底层能力只有一处，新加磁贴类型不要重写：
+
+- **内缩**：磁砖只声明一次 `padding: var(--tile-inset, var(--tile-pad))`。磁贴类型要改内缩就写
+  `--tile-inset`（照片和整面翻面写 `0`，数值小砖写更紧的值），不要再写 `padding`。
+- **视图**：面板的根节点都带 `.tile-view`——填满磁贴内容盒、不撑破、不溢出；面板只管自己的排版。
+- **字号与图标**：只用 `--tile-font-*` 和 `--tile-glyph-*`，不要自己造一套字号。
 
 ## 公开 API（`src/components/metro/index.ts`）
 
 | 导出 | 作用 |
 | --- | --- |
 | `MetroStart` | 开始屏幕编排器：视差背景、级联入场、长按/右键编辑模式、拖拽重排 + FLIP、尺寸选择器、随屏幕方向变化的“更多”箭头、回页重播。props：`entries` / `storageKey` / `packing` / `title` / `paused` / `status` / `empty` / `children(entry, order)` |
-| `Tile`、`TileGrid`、`TileCluster` | 磁贴外壳与网格；`Tile` 接 `span`/`tone`/`order`/`id`；`wallpaper` 可覆盖是否透出可选壁纸（默认主题色磁贴开启） |
+| `Tile`、`TileGrid`、`TileCluster` | 磁贴外壳与网格；`Tile` 接 `span`/`tone`/`order`/`id`；`wallpaper` 可覆盖是否透出可选壁纸（默认主题色磁贴开启）；`className` 是磁贴类型的钩子（如 `stat-tile`、`photo-tile`），类型差异写在这里而不是改磁贴外壳 |
 | `MetroStat` | 通用数值磁贴内容（图标型或大数字型，可带第二翻面），传数据即显示 |
 | `MetroPhoto` | 全幅照片内容，1×1 静态封面，多格磁贴可轮播。应用层提供已解析的图片路径和实际 `span` |
 | `LiveValue` | 为读数保留同一个元素，显示值变化时播放 220 毫秒的局部过渡 |

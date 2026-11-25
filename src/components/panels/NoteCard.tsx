@@ -12,7 +12,7 @@ export default function NoteCard({ spec, span }: { spec: NoteBlock; span: TileSp
   const showDetails = columns >= 2 && rows >= 2;
 
   return (
-    <article className="notice-content" data-title-only={titleOnly}>
+    <article className="tile-view notice-content" data-title-only={titleOnly}>
       <header className="notice-heading">
         {showDetails && <TileGlyph icon={icon} className="tile-glyph" />}
         <h2 className="tile-caption" title={title}>{title}</h2>

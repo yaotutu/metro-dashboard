@@ -68,7 +68,8 @@
   isolation: isolate;
   min-width: 0;
   min-height: 0;
-  padding: var(--tile-pad, 12px);
+  /* 内缩只有一个出处：磁贴类型要改内缩就写 --tile-inset，不要再改 padding。 */
+  padding: var(--tile-inset, var(--tile-pad, 12px));
   background-color: var(--tile-background, var(--accent, #0067b7));
   color: var(--tile-color, #fff);
   --tile-secondary: rgba(255, 255, 255, .93);
@@ -77,7 +78,7 @@
   transition: transform 125ms var(--motion-out, ease-out);
 }
 /* Flat, opaque color by default. A flip tile paints only on its moving faces. */
-.metro-tile:where(:has(.flip-viewport[data-full-tile='true'])) { padding: 0; background: none; }
+.metro-tile:where(:has(.flip-viewport[data-full-tile='true'])) { --tile-inset: 0; background: none; }
 .metro-tile:where([data-tone='accent']) { --tile-background: var(--accent, #0067b7); }
 .metro-tile:where([data-tone='emerald']) { --tile-background: #107c41; }
 .metro-tile:where([data-tone='violet']) { --tile-background: var(--accent-secondary, #68298d); }
@@ -85,6 +86,10 @@
 .metro-tile:where([data-tone='crimson']) { --tile-background: #a20025; }
 .metro-tile:where([data-tone='orange']) { --tile-background: #c2410c; }
 .metro-tile:where([data-tone='magenta']) { --tile-background: #9c1b5e; }
+/* 视图层：每块磁贴自己的内容都从这一层长出来。
+   它只管三件事——填满磁贴的内容盒、不撑破、不溢出；
+   内部怎么排版由面板自己决定（再加自己的 grid/flex）。 */
+.tile-view { height: 100%; min-width: 0; min-height: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .metro-tile[data-pressed='true']:not(.tile-dragging) {
     transform: perspective(650px) translateZ(var(--press-depth)) rotateX(var(--press-x)) rotateY(var(--press-y));
@@ -216,7 +221,7 @@
 @media print, (forced-colors: active) { .metro-tile { border: 1px solid CanvasText; } }
 
 /* Both headline faces share the same lower caption band. The pause button is not animated. */
-.metric-content { height: 100%; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.metric-content { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .metric-content .flip-card { grid-template-rows: minmax(0, 1fr); }
 .metric-content .flip-face { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 5px; }
 .metric-content[data-brief='true'] .flip-face { gap: 2px; }
@@ -262,8 +267,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stat-tile { padding: clamp(3px, calc(var(--type-unit, 80px) * .07), 10px); }
-.stat-content { height: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(2px, calc(var(--type-unit, 80px) * .035), 5px); text-align: center; }
+.stat-tile { --tile-inset: clamp(3px, calc(var(--type-unit, 80px) * .07), 10px); }
+.stat-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(2px, calc(var(--type-unit, 80px) * .035), 5px); text-align: center; }
 .stat-value { font-size: var(--tile-font-compact-value); font-weight: 400; letter-spacing: -.02em; line-height: 1.04; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-value small { font-size: var(--tile-font-meta); }
 .stat-caption {
@@ -286,10 +291,9 @@
   overflow-wrap: anywhere;
 }
 
-.photo-tile { padding: 0; }
-.photo-content, .photo-film { position: absolute; inset: 0; margin: 0; }
-.photo-content { display: grid; place-items: center; overflow: clip; }
-.photo-film { overflow: clip; }
+.photo-tile { --tile-inset: 0; }
+.photo-content { display: grid; place-items: center; overflow: clip; margin: 0; }
+.photo-film { position: absolute; inset: 0; margin: 0; overflow: clip; }
 .photo-image { position: absolute; top: 50%; left: 50%; translate: -50% -50%; max-width: none; }
 .photo-caption {
   position: absolute;
