@@ -5,6 +5,7 @@ import { Pause, Play } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AccountCard from '@/components/panels/AccountCard';
 import NoteCard from '@/components/panels/NoteCard';
+import RoutingPanel from '@/components/panels/RoutingPanel';
 import { MetroPhoto, MetroStart, MetroStat, Tile, TileCluster, ToastStack, WpProgress, tileSizes, type MetroEntry, type TileSpan } from '@/components/metro';
 import { diffToastEvents, type ToastEvent } from '@/lib/dashboard/toasts';
 import type { ContentBlock, TileSpec } from '@/lib/protocol/manifest';
@@ -71,6 +72,12 @@ const TileContent = memo(function TileContent({ tile, span, order, motionControl
           <NoteCard spec={content} span={span} />
         </Tile>
       );
+    case 'routing':
+      return (
+        <Tile id={tile.id} span={span} tone={tile.tone} order={order} wallpaper={false} className="routing-tile">
+          <RoutingPanel spec={content} />
+        </Tile>
+      );
     default: {
       const unreachable: never = content;
       return unreachable;
@@ -132,15 +139,14 @@ export function DashboardWall({ tiles, title, loading = false, failed = false, p
 
   const tileById = useMemo(() => new Map(tiles.map((tile) => [tile.id, tile])), [tiles]);
 
-  // Prefer the chart's action bar when available, then an existing two-faced tile.
+  // 路由舞台一直工作，不接受暂停；暂停键留给别的动态磁贴。
   const chart = tiles.find((tile) => tile.content.block === 'chart');
   const changingChart = tiles.find((tile) => tile.content.block === 'chart' && tile.content.points.length > 1);
   const changingValue = tiles.find((tile) => tile.content.block === 'value' && tile.content.flip);
   const changingQuota = tiles.find(({ content }) => content.block === 'meters'
     && content.items.some(({ resetsAt }) => resetsAt && Number.isFinite(Date.parse(resetsAt))));
   const changingPhoto = tiles.find(({ content }) => content.block === 'photo' && content.images.length > 1);
-  const firstLiveTile = changingChart ?? changingValue ?? changingQuota ?? changingPhoto;
-  const controlHost = firstLiveTile ? (chart ?? firstLiveTile).id : undefined;
+  const controlHost = (chart ?? changingChart ?? changingValue ?? changingQuota ?? changingPhoto)?.id;
   const MotionIcon = paused ? Play : Pause;
   const motionLabel = paused ? '继续动态磁贴' : '暂停动态磁贴';
   const motionControl = useMemo(() => (

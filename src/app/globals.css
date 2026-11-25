@@ -206,6 +206,55 @@ body {
 /* The library's progress centers itself; inside a trend tile it fills the tile instead. */
 .trend-tile .wp-progress-wrap { padding-block: 0; align-content: center; min-height: 100%; }
 
+/* 路由舞台：左列 agent，中间 Magpie，右列模型，小鸟沿着电线飞。
+   配色跟其他磁贴一致：整块底色用磁贴色相，字和线都用磁贴的墨色。 */
+.routing-content { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); }
+.routing-stage { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: clamp(10px, calc(var(--type-unit) * .2), 30px); }
+.routing-wires { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.routing-wire { fill: none; stroke: color-mix(in srgb, var(--tile-color, #fff) 52%, transparent); stroke-width: 2.4; stroke-linecap: round; transition: opacity .35s ease, stroke-width .35s ease; }
+.routing-wire[data-live='true'] { stroke: var(--wire-hue, var(--tile-color, #fff)); opacity: 1; stroke-width: 2.6; stroke-dasharray: 6 9; animation: routing-flow .7s linear infinite; }
+.routing-wire[data-retired='true'] { opacity: 0; transition: opacity .6s ease; }
+@keyframes routing-flow { to { stroke-dashoffset: -15; } }
+.routing-column { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; align-items: flex-start; gap: clamp(6px, calc(var(--type-unit) * .08), 18px); }
+.routing-targets { align-items: flex-end; }
+/* 节点贴着文字收紧：电线正好落在文字边上，不留空当。
+   彩条画在靠中枢的那一侧，线落在彩条上，一眼知道这条线归谁。 */
+.routing-node { width: fit-content; max-width: 100%; min-width: 0; display: grid; gap: 2px; animation: routing-enter .45s cubic-bezier(.2, .7, .3, 1) both; }
+.routing-node[data-retired='true'] { animation: none; opacity: 0; transition: opacity .6s ease; }
+@keyframes routing-enter { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+/* 右列的线从左边来：彩条换到左边，线正好落在彩条上。 */
+.routing-target { border-inline-start: 4px solid var(--routing-hue, var(--tile-color, #fff)); padding-inline-start: clamp(6px, calc(var(--type-unit) * .09), 14px); text-align: start; }
+.routing-node-name { min-width: 0; font-size: var(--tile-font-title); font-weight: 400; line-height: 1.14; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 左列的 agent 名字太长，换成一个图标：名字缩成图标下面的小字，列窄下来，
+   右边的模型就有地方了。图标是主角，名字只是注解。 */
+.routing-agent { justify-items: start; }
+.routing-agent-glyph { display: grid; place-items: center; padding-inline-end: clamp(6px, calc(var(--type-unit) * .09), 14px); border-inline-end: 4px solid var(--routing-hue, var(--tile-color, #fff)); color: var(--routing-hue, var(--tile-color, #fff)); }
+/* 图标用库里的字号；agent 多了就换成辅助尺寸，四个也排得下。 */
+.routing-agent-glyph svg { display: block; width: var(--tile-glyph-main); height: var(--tile-glyph-main); }
+.routing-agents[data-many='true'] .routing-agent-glyph svg { width: var(--tile-glyph-supporting); height: var(--tile-glyph-supporting); }
+.routing-agent-name { font-size: var(--tile-font-meta); color: var(--tile-secondary); max-width: 8em; }
+.routing-node-meta { min-width: 0; font-size: var(--tile-font-meta); line-height: 1.14; color: var(--tile-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 中枢：和其它磁砖一样，一个大字形加一行小字。 */
+.routing-hub { position: relative; z-index: 1; align-self: center; display: grid; justify-items: center; gap: clamp(2px, calc(var(--type-unit) * .04), 8px); }
+.routing-hub .tile-glyph { width: var(--tile-glyph-main); }
+.routing-hub-label { font-size: var(--tile-font-meta); color: var(--tile-secondary); }
+.routing-sky { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.routing-bird { position: absolute; left: 0; top: 0; width: clamp(26px, calc(var(--type-unit) * .17), 54px); aspect-ratio: 40 / 24; will-change: transform; }
+.routing-bird-art { width: 100%; height: 100%; overflow: visible; }
+.bird-body, .bird-head, .bird-tail, .bird-beak { fill: var(--routing-hue, var(--tile-color, #fff)); }
+.bird-eye { fill: var(--tile-background, #151820); }
+.bird-wing { fill: color-mix(in srgb, var(--routing-hue, var(--tile-color, #fff)) 62%, #fff); transform-box: fill-box; transform-origin: 14% 92%; animation: routing-flap .42s ease-in-out infinite; }
+.bird-wing-far { fill: color-mix(in srgb, var(--routing-hue, var(--tile-color, #fff)) 48%, #000); transform-origin: 10% 90%; animation-delay: -.21s; }
+.routing-bird[data-kind='response'] .bird-body, .routing-bird[data-kind='response'] .bird-head { fill: none; stroke: var(--routing-hue, var(--tile-color, #fff)); stroke-width: 1.7; }
+@keyframes routing-flap { 0%, 100% { transform: rotate(-17deg); } 50% { transform: rotate(13deg); } }
+/* 路由舞台一直工作：整墙暂停不冻它，只有拖动编辑时才停下。 */
+.metro-screen[data-editing='true'] :is(.routing-wire, .bird-wing) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .routing-bird { display: none; }
+  .routing-wire { animation: none !important; }
+  .routing-node { animation: none; }
+}
+
 @media (max-width: 579px) and (max-height: 760px), (orientation: landscape) and (max-height: 300px) {
   .account-overview:not([data-single='true']) .account-symbol { display: none; }
   .account-flip .flip-face, .account-face, .account-overview, .account-reset, .quota-windows[data-many='true'] { row-gap: 3px; }

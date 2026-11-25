@@ -1,6 +1,6 @@
 # Metro Dashboard（LLM 额度总览）
 
-一个 Next.js 看板服务，采用 Windows Phone 开始屏幕风格的磁贴。服务同时提供网页、同源 API 和采集插件。默认启用 Magpie、Google 和照片插件，展示 Codex、Gemini 额度和四张风景照。
+一个 Next.js 看板服务，采用 Windows Phone 开始屏幕风格的磁贴。服务同时提供网页、同源 API 和采集插件。默认启用 Magpie 路由舞台、Magpie、Google 和照片插件，展示实时路由、Codex、Gemini 额度和四张风景照。
 
 ## 运行
 
@@ -59,6 +59,10 @@ node .claude/skills/freekiosk/scripts/freekiosk.mjs screenshot    # 截屏确认
 2. 编辑 `public/examples/photo-app.json` 的 `data.images`，按顺序放入最多九个 `{ "src": "/photos/文件.jpg", "alt": "照片描述" }`。`data.cover` 可指定小砖封面。已启用的照片会随数据轮询更新。
 
 默认深色主题，可用 `?theme=light` 切换。使用 `?bg=/start-background.svg` 试用磁贴壁纸。带低额度阈值的磁贴会触发可点按的顶部通知。组件和交互细节见 [Metro 组件文档](./src/components/metro/README.md)。
+
+## 实时路由舞台
+
+墙的第一块砖是实时路由舞台：左边一列发请求的 agent，中间是 Magpie，右边一列它选中的模型账号。新的一次路由就有一只鸟从 agent 飞向 Magpie、再飞向模型，飞回时是一只空心的鸟。磁砖上只画舞台，不加文字说明。外观和其它磁贴共用一套配色和字号令牌：agent 是左边的一个图标，图标按名字映射（`claude` 是星芒、`kimi` 是月亮、`node` 是六边形），图标下面一行小字写名字；模型是右边的常规字重加一行厂商小字，模型名太长时按厂商行去掉重复的那段（`MiniMax-M3.1-Flash` 显示成 `M3.1 Flash`）。每个节点边上的彩条标出这条线归哪个 agent，图标和彩条同色，一眼看出是哪个 agent 走了哪个模型。数据来自 Magpie 的实时 trace，5 秒刷新一次，一直在工作——这块砖没有暂停键。接入方式见 [路由舞台插件](./plugins/magpie-routing/README.md)。
 
 ## 目录与验证
 

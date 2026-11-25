@@ -1,6 +1,7 @@
 {
   "title": "大模型额度仪表盘",
   "sources": [
+    { "app": "routing", "plugin": "magpie-routing", "mode": "page" },
     {
       "app": "quota",
       "plugins": ["magpie", "google"],

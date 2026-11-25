@@ -179,7 +179,9 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 }
 ```
 
-完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text` 和 `photo`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](../src/lib/protocol/manifest.ts) · [模块示例](../public/examples/hello-manifest.js)
+完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo` 和 `routing`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](../src/lib/protocol/manifest.ts) · [模块示例](../public/examples/hello-manifest.js)
+
+`routing` 是给平台内部用的**路由舞台**：左边一列 agent，中间 Magpie，右边一列它选中的模型，新的一次路由就有一只鸟飞过去再飞回来。字段为 `agents: [{ id, name }]`、`targets: [{ id, name, provider }]` 和 `hops: [{ id, seq?, agent, target, status, ms, at }]`；`hops` 里 `seq` 递增，浏览器据此判断哪几次是新的、该放鸟。可选 `totals: { requests, errors, rerouted }`。节点由数据源决定存活：还在活跃期里的才留在墙上，退场的会先淡出再消失。这块砖只画舞台，不显示文字说明（`title`、`source`、`totals` 仍会随数据传过去，留给以后用）。样式和其它磁贴共用一套：磁贴底色用 `tone`，字号用 `--tile-font-*`。左列的 agent 画成一个图标：平台按 agent 的 id（认不出再按显示名）查一张名字→图标的表，认不出来的给通用终端图标；图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型名同样由平台按厂商行缩短（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），完整型号留在悬停提示里。模型名过长按列宽缩字号而不省略。目前只有 `magpie-routing` 插件用它，见 [插件说明](../plugins/magpie-routing/README.md)。
 
 ### 给磁贴加通知
 

@@ -29,6 +29,22 @@ export type TileSizeId = keyof typeof tileSizes;
 /** One face of a value block. */
 export type ValueFace = { value: string; label?: string; unit?: string; icon?: TileIcon };
 
+/** One node on the left of a routing stage: the agent that sent a request. */
+export type RoutingAgent = { id: string; name: string };
+/** One node on the right of a routing stage: the model that answered. */
+export type RoutingTarget = { id: string; name: string; provider: string };
+/** One routed request: the hop a bird flies when it happens. */
+export type RoutingHop = {
+  id: string;
+  /** Monotonic counter from the source; lets the client spot new hops. */
+  seq?: number;
+  agent: string;
+  target: string;
+  status: number;
+  ms: number;
+  at: string;
+};
+
 export type ContentBlock =
   | { block: 'value'; value: string; label?: string; unit?: string; icon?: TileIcon; flip?: ValueFace; caption?: string; variant?: 'iconic' | 'headline' }
   | { block: 'meters'; title: string; source: string; icon?: TileIcon; balance?: string;
@@ -38,6 +54,9 @@ export type ContentBlock =
   | { block: 'chart'; title: string; source: string; unit?: string; valueLabel?: string; latestSuffix?: string;
       points: { id: string; label: string; value: number }[] }
   | { block: 'text'; title: string; text: string; source?: string; icon?: TileIcon }
+  | { block: 'routing'; title: string; source: string;
+      agents: RoutingAgent[]; targets: RoutingTarget[]; hops: RoutingHop[];
+      totals?: { requests: number; errors: number; rerouted: number } }
   | { block: 'photo'; title: string; images: MetroPhotoImage[]; cover?: MetroPhotoImage };
 
 export type TileSizeOption = { id: string; label: string; span: TileSpan };
@@ -183,6 +202,60 @@ export function parseMetersBlock(raw: Record<string, unknown>, labelAsId = false
   return { block: 'meters', title, source, items: readings, ...iconField(raw), ...(amount ? { balance: amount } : {}) };
 }
 
+/** A routing stage keeps a handful of nodes on each side and a short tail of hops. */
+const MAX_ROUTING_NODES = 8;
+const MAX_ROUTING_HOPS = 120;
+
+/**
+ * Normalize a routing stage: agents on the left, models on the right, and the
+ * requests that linked them. Hops that point at an unknown node are dropped.
+ */
+export function parseRoutingBlock(raw: Record<string, unknown>): Extract<ContentBlock, { block: 'routing' }> | null {
+  const { title, source } = raw;
+  if (!isString(title) || !isString(source)) return null;
+  const agents = (Array.isArray(raw.agents) ? raw.agents : []).flatMap((entry): RoutingAgent[] => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, name } = entry as Record<string, unknown>;
+    return isString(id) && isString(name) ? [{ id, name }] : [];
+  }).slice(0, MAX_ROUTING_NODES);
+  const targets = (Array.isArray(raw.targets) ? raw.targets : []).flatMap((entry): RoutingTarget[] => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, name, provider } = entry as Record<string, unknown>;
+    return isString(id) && isString(name) ? [{ id, name, provider: isString(provider) ? provider : '' }] : [];
+  }).slice(0, MAX_ROUTING_NODES);
+  if (!agents.length || !targets.length) return null;
+  const agentIds = new Set(agents.map(({ id }) => id));
+  const targetIds = new Set(targets.map(({ id }) => id));
+  const hops = (Array.isArray(raw.hops) ? raw.hops : []).flatMap((entry): RoutingHop[] => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const { id, seq, agent, target, status, ms, at } = entry as Record<string, unknown>;
+    if (!isString(id) || !isString(agent) || !isString(target)) return [];
+    if (!agentIds.has(agent) || !targetIds.has(target)) return [];
+    return [{
+      id, agent, target,
+      ...(isFiniteNumber(seq) ? { seq } : {}),
+      status: isFiniteNumber(status) ? status : 0,
+      ms: isFiniteNumber(ms) ? ms : 0,
+      at: isString(at) ? at : '',
+    }];
+  }).slice(-MAX_ROUTING_HOPS);
+  const totals = (() => {
+    const raw2 = raw.totals;
+    if (typeof raw2 !== 'object' || raw2 === null) return undefined;
+    const { requests, errors, rerouted } = raw2 as Record<string, unknown>;
+    if (!isFiniteNumber(requests) && !isFiniteNumber(errors) && !isFiniteNumber(rerouted)) return undefined;
+    return {
+      requests: isFiniteNumber(requests) ? requests : 0,
+      errors: isFiniteNumber(errors) ? errors : 0,
+      rerouted: isFiniteNumber(rerouted) ? rerouted : 0,
+    };
+  })();
+  return {
+    block: 'routing', title, source, agents, targets, hops,
+    ...(totals ? { totals } : {}),
+  };
+}
+
 function parseContent(v: unknown): ContentBlock | null {
   if (typeof v !== 'object' || v === null) return null;
   const w = v as Record<string, unknown>;
@@ -240,6 +313,8 @@ function parseContent(v: unknown): ContentBlock | null {
     }
     case 'photo':
       return parsePhotoBlock(w.title, w.images, w.cover);
+    case 'routing':
+      return parseRoutingBlock(w);
     case 'text': {
       if (!isString(w.title) || !isString(w.text)) return null;
       return { block: 'text', title: w.title, text: w.text, ...(isString(w.source) ? { source: w.source } : {}), ...iconField(w) };

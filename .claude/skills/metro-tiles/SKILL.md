@@ -16,6 +16,10 @@ description: 把业务数据接到 Metro 仪表盘（Windows Phone 磁贴墙）�
 | **App payload（推荐）** | 外部业务方 | 选模板 + 给数据，平台补全视觉。本文件主讲这个 |
 | 完整 manifest（高级） | 平台内部 | 直接描述磁贴全部字段（`src/lib/protocol/manifest.ts`），需要精细控制时用 |
 
+manifest 的 `content.block` 除了模板对应的几种，还有平台专用的 `routing`（路由舞台：agent → 中枢 → 模型）。
+它由 `plugins/magpie-routing` 使用，业务方不需要自己拼。
+左列的 agent 由平台按名字查表画成图标（表在 `src/components/panels/agentGlyphs.ts`），业务方只管给 `id` 和 `name`。
+
 ## App payload 长什么样
 
 采集插件的 `collect()` 或已登记的 HTTP JSON 源返回：
