@@ -1,4 +1,4 @@
-import { tileTones, type TileIcon } from '../../src/components/metro/types';
+import { tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
 import type { TileSpec } from '../../src/lib/protocol/manifest';
 import { templateSizeOptions } from '../../src/lib/protocol/templates';
 
@@ -23,6 +23,8 @@ export function quotaTiles(accounts: readonly QuotaAccount[], options: {
   toneOffset: number;
   icon: TileIcon;
   span(account: QuotaAccount, itemCount: number): TileSpec['span'];
+  /** Pin a hue for a named account; the rotation fills in the rest. */
+  tone?(account: QuotaAccount, index: number): TileTone | undefined;
 }): TileSpec[] {
   return accounts.flatMap((account, index) => {
     if (account.error) return [];
@@ -37,7 +39,7 @@ export function quotaTiles(accounts: readonly QuotaAccount[], options: {
     return [{
       id: `${options.id}:quota:${account.id}`,
       span,
-      tone: tileTones[(options.toneOffset + index) % tileTones.length],
+      tone: options.tone?.(account, index) ?? tileTones[(options.toneOffset + index) % tileTones.length],
       sizeOptions: templateSizeOptions(span),
       content: {
         block: 'meters', title: account.name, source: options.name, items,

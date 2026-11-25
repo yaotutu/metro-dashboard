@@ -12,7 +12,24 @@ const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {
   '缓存读取': { tone: 'violet', icon: 'layers' },
 };
 const codexId = 'magpie:codex';
-const isMiniMax = (accountId: string) => /^magpie:minimax(?:-|$)/.test(accountId);
+const miniMaxPattern = /^magpie:minimax(?:-|$)/;
+const kimiPattern = /^magpie:kimi(?:-|$)/;
+const isMiniMax = (accountId: string) => miniMaxPattern.test(accountId);
+const isKimi = (accountId: string) => kimiPattern.test(accountId);
+
+/**
+ * Fixed hues for the accounts the wall shows. Pinning them keeps a tile's colour
+ * stable when Magpie adds or removes an account, and keeps it apart from the
+ * Google plugin's palette (Gemini is petrol).
+ */
+const accountTones: [RegExp, TileTone][] = [
+  [/^magpie:codex$/, 'accent'],
+  [miniMaxPattern, 'violet'],
+  [kimiPattern, 'orange'],
+];
+const toneFor = (accountId: string): TileTone | undefined =>
+  accountTones.find(([pattern]) => pattern.test(accountId))?.[1];
+
 const number = new Intl.NumberFormat('zh-CN');
 const wideChart = { columns: 6, rows: 2 };
 
@@ -21,7 +38,8 @@ export function magpieManifest(accounts: readonly QuotaAccount[], usage: UsageSu
     id: 'magpie', name: 'Magpie', toneOffset: 0, icon: 'bird',
     span: (account, count) => account.id === codexId
       ? { ...tileSizes.wide, compact: tileSizes.square }
-      : count > 2 && !isMiniMax(account.id) ? tileSizes.wide : tileSizes.square,
+      : count > 2 ? tileSizes.wide : tileSizes.square,
+    tone: (account) => toneFor(account.id),
   });
   if (usage) tiles.push(...usageTiles(usage));
   return { version: 1, tiles };
@@ -75,7 +93,8 @@ export default {
   },
   tilePriority({ id, content }) {
     if (id === `magpie:quota:${codexId}`) return -40;
-    if (isMiniMax(id.replace(/^magpie:quota:/, ''))) return 10;
+    const account = id.replace(/^magpie:quota:/, '');
+    if (isMiniMax(account) || isKimi(account)) return 10;
     if (content.block === 'cluster' && content.items.length === 4) return -20;
     if (content.block === 'value' || content.block === 'cluster') return 20;
     if (content.block === 'chart') return 30;

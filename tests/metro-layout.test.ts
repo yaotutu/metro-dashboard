@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyLayout, loadSaved, moveId, planTileDrop, resolveTilePlacements } from '../src/components/metro/layout';
+import { applyLayout, loadSaved, moveId, planTileDrop, pruneStalePositions, resolveTilePlacements } from '../src/components/metro/layout';
 import type { MetroEntry, MetroSizeOption, TileSpan } from '../src/components/metro/types';
 
 const quotaSizes: MetroSizeOption[] = [
@@ -72,6 +72,19 @@ test('saved tile positions validate each orientation without changing legacy ord
   assert.deepEqual(saved, { order: ['a'], spans: {}, positions: {
     portrait: [{ id: 'a', column: 3, row: 7 }], landscape: [{ id: 'a', column: 9, row: 2 }],
   } });
+});
+
+test('an arrangement that predates a new tile is dropped so the new tile stays on the wall', () => {
+  const entries = [entry('a', { columns: 2, rows: 2 }), entry('b', { columns: 2, rows: 2 }), entry('new', { columns: 4, rows: 2 })];
+  const stale = { order: ['b'], spans: { a: { columns: 4, rows: 2 } }, positions: { landscape: [{ id: 'a', column: 1, row: 1 }] } };
+  const pruned = pruneStalePositions(stale, entries);
+  assert.deepEqual(pruned.positions, {});
+  assert.deepEqual(pruned.order, ['b']);
+  assert.deepEqual(pruned.spans, { a: { columns: 4, rows: 2 } });
+  const whole = { order: [], spans: {}, positions: { landscape: [
+    { id: 'a', column: 1, row: 1 }, { id: 'b', column: 3, row: 1 }, { id: 'new', column: 5, row: 1 },
+  ] } };
+  assert.equal(pruneStalePositions(whole, entries), whole);
 });
 
 test('saved positions respect the fixed axis and prioritise the first tile on overlap', () => {

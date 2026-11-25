@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { applyLayout, emptyMetroLayout, loadSaved, moveId, type MetroLayout, type TilePlacement, type WallOrientation } from './layout';
+import { applyLayout, emptyMetroLayout, loadSaved, moveId, pruneStalePositions, type MetroLayout, type TilePlacement, type WallOrientation } from './layout';
 import type { MetroEntry, TileSpan } from './types';
 
 export const noTilePlacements: readonly TilePlacement[] = [];
@@ -10,15 +10,19 @@ export const noTilePlacements: readonly TilePlacement[] = [];
 export function useMetroLayout(entries: readonly MetroEntry[], storageKey: string) {
   const [saved, setSaved] = useState<MetroLayout>(() => loadSaved(typeof window === 'undefined' ? null : window.localStorage.getItem(storageKey)));
 
+  // A wall that gained a tile outgrows the arrangement the user made by hand.
+  const layout = useMemo(() => pruneStalePositions(saved, entries), [saved, entries]);
+
   useEffect(() => {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(saved));
+      const next = JSON.stringify(layout);
+      if (window.localStorage.getItem(storageKey) !== next) window.localStorage.setItem(storageKey, next);
     } catch {
       // Private browsing or storage disabled: keep this session's arrangement in memory.
     }
-  }, [saved, storageKey]);
+  }, [layout, storageKey]);
 
-  const ordered = useMemo(() => applyLayout(entries, saved), [entries, saved]);
+  const ordered = useMemo(() => applyLayout(entries, layout), [entries, layout]);
 
   const move = useCallback((id: string, toIndex: number) => setSaved((prev) => {
     const ids = applyLayout(entries, prev).map((entry) => entry.id);
@@ -49,5 +53,5 @@ export function useMetroLayout(entries: readonly MetroEntry[], storageKey: strin
 
   const reset = useCallback(() => setSaved(emptyMetroLayout), []);
 
-  return { ordered, move, setSpan, positions: saved.positions, place, reset };
+  return { ordered, move, setSpan, positions: layout.positions, place, reset };
 }

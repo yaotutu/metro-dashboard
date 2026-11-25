@@ -110,6 +110,27 @@ export function resolveTilePlacements(entries: readonly MetroEntry[], positions:
   return closeHorizontalGaps(placed);
 }
 
+/**
+ * Saved positions describe one wall. A tile the arrangement never saw makes that geometry
+ * stale: honouring it would push the new tile past the edge of the screen, so the wall
+ * falls back to its configured order. Order and sizes survive.
+ */
+export function pruneStalePositions(layout: MetroLayout, entries: readonly MetroEntry[]): MetroLayout {
+  const positions = layout.positions;
+  if (!positions) return layout;
+  const ids = entries.map((entry) => entry.id);
+  let changed = false;
+  const kept: NonNullable<MetroLayout['positions']> = {};
+  for (const orientation of ORIENTATIONS) {
+    const list = positions[orientation];
+    if (!list?.length) continue;
+    const covered = new Set(list.map(({ id }) => id));
+    if (ids.every((id) => covered.has(id))) { kept[orientation] = list; continue; }
+    changed = true;
+  }
+  return changed ? { ...layout, positions: kept } : layout;
+}
+
 function nearestFreeCell(tile: TileFootprint, occupied: readonly TileFootprint[], horizontal: boolean) {
   const along = horizontal ? 'column' : 'row';
   const across = horizontal ? 'row' : 'column';

@@ -8,7 +8,9 @@
       "tiles": [
         { "id": "magpie:quota:magpie:codex", "span": "wide" },
         { "title": "Gemini Models", "span": "square" },
-        { "title": "Gemini 4 Argon", "span": "square" }
+        { "title": "Gemini 4 Argon", "span": "square" },
+        { "id": "magpie:quota:magpie:kimi-code-cn", "span": "square" },
+        { "id": "magpie:quota:magpie:minimax-cn", "span": "wide" }
       ]
     },
     { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] },

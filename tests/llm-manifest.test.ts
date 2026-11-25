@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import google, { googleManifest } from '../plugins/google';
 import magpie, { magpieManifest } from '../plugins/magpie';
+import { applyTileLayout } from '../src/lib/protocol/tile-layout';
+import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 const account = (id: string, windows: { id: string; label: string; remainingFraction: number; resetsAt?: string }[], balance?: string) => ({
   id, name: id, windows, balance,
 });
@@ -26,7 +29,8 @@ test('Magpie accounts retain stable ids, original hues, sizing and all MiniMax w
   assert.equal(balance.icon, 'wallet');
   assert.equal(balance.balance, '62 credits');
   const miniMax = tiles[2];
-  assert.deepEqual(miniMax.span, { columns: 2, rows: 2 });
+  assert.deepEqual(miniMax.span, { columns: 4, rows: 2 });
+  assert.equal(miniMax.tone, 'violet');
   assert.ok(miniMax.content.block === 'meters');
   assert.deepEqual(miniMax.content.items, windows.map(({ id, label, remainingFraction }) => ({ id, label, value: remainingFraction })));
 });
@@ -46,7 +50,7 @@ test('Codex and Gemini have independent layout priorities and featured sizes', (
   ].sort((a, b) => a.priority - b.priority).map(({ tile }) => tile);
   assert.deepEqual(ordered.map(({ id }) => id), [
     'magpie:quota:magpie:codex', 'google:quota:google:0', 'google:quota:google:2', 'magpie:stats',
-    'magpie:quota:magpie:kimi-code-cn', 'google:quota:google:1', 'magpie:quota:magpie:minimax-cn', 'magpie:usage',
+    'google:quota:google:1', 'magpie:quota:magpie:minimax-cn', 'magpie:quota:magpie:kimi-code-cn', 'magpie:usage',
   ]);
   assert.deepEqual(ordered.slice(0, 2).map(({ span }) => span), [
     { columns: 4, rows: 2, compact: { columns: 2, rows: 2 } },
@@ -57,6 +61,31 @@ test('Codex and Gemini have independent layout priorities and featured sizes', (
   assert.ok(summary.content.block === 'cluster');
   assert.equal(summary.content.compactColumns, 2);
   assert.equal(summary.content.items.length, 4);
+});
+
+test('the shipped wall shows Codex, Gemini, MiniMax and Kimi with distinct hues', () => {
+  const config = resolveDashboardConfig(JSON.parse(readFileSync('dashboard.config.json', 'utf8')));
+  const quota = config.sources.find(({ id }) => id === 'quota');
+  assert.ok(quota?.tiles, 'the quota source lists its tiles');
+  const manifest = {
+    version: 1 as const,
+    tiles: [
+      ...magpieManifest([
+        account('magpie:codex', windows.slice(0, 2), '62360.22 credits'),
+        account('magpie:minimax-cn', windows),
+        account('magpie:kimi-code-cn', windows.slice(0, 2)),
+      ], null).tiles,
+      ...googleManifest([{ ...account('google:0', windows.slice(0, 2)), name: 'Gemini Models' }]).tiles,
+    ],
+  };
+  const wall = applyTileLayout(manifest, quota.tiles);
+  assert.deepEqual(wall.tiles.map(({ id }) => id), [
+    'magpie:quota:magpie:codex', 'google:quota:google:0',
+    'magpie:quota:magpie:kimi-code-cn', 'magpie:quota:magpie:minimax-cn',
+  ]);
+  const hues = wall.tiles.map(({ tone }) => tone);
+  assert.equal(new Set(hues).size, hues.length, `every tile keeps its own hue: ${hues.join(', ')}`);
+  assert.deepEqual(wall.tiles.map(({ span }) => [span.columns, span.rows]), [[4, 2], [2, 2], [2, 2], [4, 2]]);
 });
 
 test('Magpie usage becomes a value tile, a cluster and an extra-wide chart', () => {
