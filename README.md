@@ -22,6 +22,31 @@ pnpm start
 
 只想调整默认墙时，编辑 [dashboard.config.json](./dashboard.config.json) 的 `sources` 和 `tiles`。上游认证、请求和业务字段转换放在对应插件里。
 
+## 远程控制展示平板（FreeKiosk）
+
+看板最终运行在安卓平板上的 FreeKiosk 里。FreeKiosk 自带 REST API，可从服务端远程换页、重载、截屏、调亮度与音量、开关屏保、语音播报和注入 JavaScript。
+
+仓库内提供了 [FreeKiosk 控制技能](./.claude/skills/freekiosk/SKILL.md) 和配套脚本，agent 用一条命令即可操作平板：
+
+```bash
+node .claude/skills/freekiosk/scripts/freekiosk.mjs doctor        # 连通性自检
+node .claude/skills/freekiosk/scripts/freekiosk.mjs url http://<主机IP>:17342/
+node .claude/skills/freekiosk/scripts/freekiosk.mjs screenshot    # 截屏确认平板显示内容
+```
+
+平板地址和 API key 配在根目录 `.env.local`（`FREEKIOSK_BASE_URL`、`FREEKIOSK_API_KEY`），平板侧需在 Advanced 设置里打开 Enable REST API。
+
+技能目录：
+
+| 位置 | 内容 |
+| --- | --- |
+| `.claude/skills/freekiosk/SKILL.md` | 入口：能力矩阵、任务配方、版本差异、排障 |
+| `.claude/skills/freekiosk/scripts/freekiosk.mjs` | 零依赖调用脚本，40+ 端点收敛成子命令 |
+| `.claude/skills/freekiosk/references/rest-api.md` | REST 完整端点参考（以 v2.0.0 源码为准） |
+| `.claude/skills/freekiosk/references/mqtt.md` | MQTT 通道：主题结构、命令表、HA 集成 |
+| `.claude/skills/freekiosk/references/adb-config.md` | 无头部署：ADB 配置键表 |
+| `.claude/skills/freekiosk/references/modes-and-features.md` | 显示模式、功能清单与权限模型 |
+
 ## 开始屏幕与照片
 
 网格的 `1×1` 单元始终是正方形。内容超出一屏时，竖屏只上下滚动，横屏只左右滚动，不压缩网格。
