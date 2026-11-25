@@ -74,6 +74,21 @@ test('an idle gateway keeps the last routing on the stage', () => {
   assert.equal(trace.hops.length, 1);
 });
 
+test('one request counts once, though the trace records it twice', () => {
+  // 请求开始时一条（还在飞），结束时一条——磁砖上只该有一次路由。
+  const started = route({
+    seq: 10, time: '2026-11-25T00:08:05.000000+08:00', status: undefined, ms: undefined,
+    done: false, served: undefined, model: 'minimax-cn/MiniMax-M3.1-Flash',
+  });
+  const finished = route({ seq: 11, time: '2026-11-25T00:08:05.000000+08:00' });
+  const trace = toRoutingTrace([started, finished], new Map([['claude', 'Claude Code']]), NOW);
+  assert.equal(trace.hops.length, 1);
+  // 序号取开始那次的：鸟在请求发出的那一刻就飞；状态和耗时取结束那次的。
+  assert.equal(trace.hops[0].seq, 10);
+  assert.equal(trace.hops[0].status, 200);
+  assert.equal(trace.hops[0].ms, 6771);
+});
+
 test('a request still in flight shows the model Magpie already picked', () => {
   // 请求还在飞：served 还没有，model 是"group"这种占位。
   // 账号那一行已经写着它选中的模型——磁砖上立刻就该是它。
@@ -93,7 +108,8 @@ test('a request still in flight shows the model Magpie already picked', () => {
   });
   const both = toRoutingTrace([inflight, finished], new Map([['claude', 'Claude Code']]), NOW);
   assert.deepEqual(both.targets.map(({ id }) => id), ['minimax-cn:MiniMax-M3.1-Flash']);
-  assert.equal(both.hops.length, 2);
+  // 还是那一次请求——合成一条，不是两条。
+  assert.equal(both.hops.length, 1);
 });
 
 test('the manifest parser keeps well-formed routing blocks and drops broken ones', () => {

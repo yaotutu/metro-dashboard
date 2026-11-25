@@ -1,6 +1,6 @@
 import type { FeedSnapshot } from '../protocol/manifest';
 import { readDashboardConfig, resolveSourceUrl, type ConfigSource } from './dashboard-config';
-import { getPluginSnapshot } from './plugin-feed';
+import { getPluginSnapshot, subscribePlugin } from './plugin-feed';
 
 const PROXY_TTL_MS = 5_000;
 const UPSTREAM_TIMEOUT_MS = 10_000;
@@ -64,4 +64,16 @@ export async function getSourceSnapshot(id: string, format: ConfigSource['format
     await entry.refreshing;
   }
   return entry.snapshot;
+}
+
+/**
+ * Subscribe to a source's updates. Plugin sources can push (their upstream streams);
+ * URL sources keep polling, so they simply never call the listener.
+ */
+export function subscribeSource(sourceId: string, listener: () => void): () => void {
+  const { sources } = readDashboardConfig();
+  const source = sources.find((entry) => entry.id === sourceId && entry.format === 'json');
+  if (!source || source.kind !== 'plugin') return () => {};
+  const offs = source.plugins.map((pluginId) => subscribePlugin(pluginId, listener));
+  return () => { for (const off of offs) off(); };
 }

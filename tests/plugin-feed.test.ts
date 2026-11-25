@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CollectionPlugin } from '../src/lib/protocol/collection-plugin';
-import { getPluginSnapshot } from '../src/lib/server/plugin-feed';
+import { getPluginSnapshot, subscribePlugin } from '../src/lib/server/plugin-feed';
 import { pluginLoaders } from '../src/lib/server/plugins.generated';
 
 const note = (id: string, text: string) => ({ tiles: [{ id, template: 'note' as const, data: { text } }] });
@@ -70,4 +70,39 @@ test('a timed-out plugin is aborted and a successful sibling still supplies data
   assert.equal(signal?.aborted, true);
   assert.equal(result?.degraded, true);
   assert.equal(result?.payload.tiles[0]?.content.block, 'photo');
+});
+
+test('a plugin that pushes re-reads its data and tells the viewers', async () => {
+  let calls = 0;
+  let push: (() => void) | undefined;
+  pluginLoaders.set('push-test', async () => ({ default: {
+    cacheMs: 60_000,
+    async collect() { return note('one', `call ${++calls}`); },
+    subscribe(notify) { push = notify; return () => { push = undefined; }; },
+  } }));
+  const until = async (ready: () => boolean) => {
+    const deadline = Date.now() + 3_000;
+    while (!ready() && Date.now() < deadline) {
+      await new Promise((resolve) => { setTimeout(resolve, 20); });
+    }
+  };
+  const notified: number[] = [];
+  const stop = subscribePlugin('push-test', () => { notified.push(Date.now()); });
+  try {
+    await until(() => push !== undefined);
+    assert.ok(push, 'the plugin opened its push channel');
+    push?.();
+    await until(() => notified.length > 0);
+    // 上游一推，看板就收到通知。
+    assert.equal(notified.length, 1);
+    // 通知之前先重读了数据：墙上看到的是新的。
+    const snapshot = await getPluginSnapshot(['push-test'], {});
+    assert.equal(snapshot?.payload.tiles[0]?.content.block === 'text' && snapshot.payload.tiles[0].content.text, 'call 1');
+    assert.equal(calls, 1);
+  } finally {
+    stop();
+    // 没人看了就关掉上游通道：不留一条没人要的连接。
+    assert.equal(push, undefined, 'the push channel closed with the last viewer');
+    pluginLoaders.delete('push-test');
+  }
 });

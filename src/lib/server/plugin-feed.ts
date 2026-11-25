@@ -25,6 +25,62 @@ type Entry = {
   collecting?: Promise<PluginSnapshot>;
 };
 const entries = new Map<string, Entry>();
+/** Viewers waiting for the next push of a plugin. */
+const pluginListeners = new Map<string, Set<() => void>>();
+/** The plugin's own push channel, opened once per plugin. */
+const pluginUnsubscribes = new Map<string, () => void>();
+
+function notifyPlugin(pluginId: string) {
+  for (const listener of pluginListeners.get(pluginId) ?? []) listener();
+}
+
+/** Open the plugin's push channel (if it has one) and keep it open for later subscribers. */
+async function openPluginChannel(pluginId: string) {
+  if (pluginUnsubscribes.has(pluginId)) return;
+  const load = pluginLoaders.get(pluginId);
+  if (!load) return;
+  try {
+    const { default: plugin } = await load();
+    if (!plugin.subscribe) return;
+    const unsubscribe = plugin.subscribe(() => {
+      // The upstream pushed: re-read, then tell the viewers.
+      void refreshPlugin(pluginId).then(() => notifyPlugin(pluginId));
+    });
+    // Nobody is watching any more (the page closed while we were loading):
+    // do not leave an upstream connection open for nobody.
+    if (!pluginListeners.get(pluginId)?.size) {
+      unsubscribe();
+      return;
+    }
+    pluginUnsubscribes.set(pluginId, unsubscribe);
+  } catch {
+    // A plugin without a push channel simply keeps polling.
+  }
+}
+
+/** Close the plugin's push channel — the last viewer left. */
+function closePluginChannel(pluginId: string) {
+  const unsubscribe = pluginUnsubscribes.get(pluginId);
+  if (!unsubscribe) return;
+  pluginUnsubscribes.delete(pluginId);
+  try {
+    unsubscribe();
+  } catch {
+    // The plugin's own cleanup failed; nothing left to do but drop it.
+  }
+}
+
+/** Subscribe to a plugin's updates. Returns the unsubscribe function. */
+export function subscribePlugin(pluginId: string, listener: () => void): () => void {
+  const listeners = pluginListeners.get(pluginId) ?? new Set();
+  listeners.add(listener);
+  pluginListeners.set(pluginId, listeners);
+  void openPluginChannel(pluginId);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) closePluginChannel(pluginId);
+  };
+}
 
 async function collectSnapshot(plugin: CollectionPlugin, signal: AbortSignal): Promise<PluginSnapshot> {
   const payload = await plugin.collect({ signal });
@@ -77,6 +133,21 @@ function startRead(id: string): Entry | undefined {
     entry.refreshing = refresh(id, entry, load).finally(() => { entry.refreshing = undefined; });
   }
   return entry;
+}
+
+/** Re-read one plugin on demand — used when the upstream pushes new data. */
+async function refreshPlugin(pluginId: string): Promise<PluginSnapshot | null> {
+  const load = pluginLoaders.get(pluginId);
+  if (!load) return null;
+  const entry = entries.get(pluginId) ?? { snapshot: null, degraded: false, expiresAt: 0 };
+  entries.set(pluginId, entry);
+  if (entry.refreshing) {
+    await entry.refreshing;
+    return entry.snapshot;
+  }
+  entry.refreshing = refresh(pluginId, entry, load).finally(() => { entry.refreshing = undefined; });
+  await entry.refreshing;
+  return entry.snapshot;
 }
 
 async function waitForRefreshes(reads: readonly (Entry | undefined)[]) {

@@ -18,7 +18,7 @@ pnpm start
 
 ## 接入数据与配置看板
 
-从 [看板使用与数据接入](./docs/data-sources.md) 开始。指南包含可直接上墙的 NAS 示例、HTTP JSON 和服务端插件两条接入路线、六种磁贴模板的字段、完整 Manifest 示例、推送磁砖（`POST /api/push/<id>`）用法，以及 `/api/sources` 和 `/api/feed/<id>` 的排查方法。
+从 [看板使用与数据接入](./docs/data-sources.md) 开始。指南包含可直接上墙的 NAS 示例、HTTP JSON 和服务端插件两条接入路线、六种磁贴模板的字段、完整 Manifest 示例、推送磁砖（`POST /api/push/<id>`）用法，以及 `/api/sources`、`/api/feed/<id>` 和推送通道 `/api/feed/<id>/stream` 的排查方法。
 
 只想调整默认墙时，编辑 [dashboard.config.json](./dashboard.config.json) 的 `sources` 和 `tiles`。上游认证、请求和业务字段转换放在对应插件里。
 

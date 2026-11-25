@@ -50,6 +50,11 @@ const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v.length 
 const slotsFile = () => resolve(process.env.PUSH_TILES_CONFIG ?? 'push-tiles.json');
 const stateFile = () => resolve(process.env.PUSH_STATE_FILE ?? 'push-state.json');
 
+/** The file the pushed tiles land in — the wall watches it for changes. */
+export function pushStateFile(): string {
+  return stateFile();
+}
+
 function appearanceFrom(raw: Record<string, unknown>): PushAppearance {
   const appearance: PushAppearance = {};
   if (nonEmpty(raw.template) && TEMPLATES.has(raw.template)) appearance.template = raw.template as TileTemplateId;

@@ -63,9 +63,14 @@ export async function loadManifest(source: ManifestSource, signal?: AbortSignal)
   if (source.format === 'js') return { manifest: await importManifestModule(source), failed: false };
   const response = await fetch(`/api/feed/${encodeURIComponent(source.id)}`, { cache: 'no-store', signal });
   if (!response.ok) throw new Error(`feed request failed (${response.status})`);
-  const envelope = await response.json();
+  return manifestFromEnvelope(await response.json(), source);
+}
+
+/** Turn a feed envelope into a manifest. The pushed stream sends the same envelope. */
+export function manifestFromEnvelope(envelope: unknown, source: ManifestSource): { manifest: MetroManifest; failed: boolean } {
   if (typeof envelope !== 'object' || envelope === null) throw new Error('invalid feed envelope');
-  return { manifest: payloadToManifest(envelope.payload, source), failed: envelope.degraded === true };
+  const { payload, degraded } = envelope as { payload?: unknown; degraded?: unknown };
+  return { manifest: payloadToManifest(payload, source), failed: degraded === true };
 }
 
 /**

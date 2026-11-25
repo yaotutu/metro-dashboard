@@ -73,6 +73,47 @@ async function getJson<T>(path: string, signal: AbortSignal, timeoutMs = 8_000):
   return response.json() as Promise<T>;
 }
 
+/** The trace is 60 fat records; keep the last read so a push does not refetch it twice. */
+const TRACE_TTL_MS = 1_000;
+let cachedTrace: { at: number; trace: MagpieTrace } | null = null;
+
+/** Read the trace, reusing the last read for a moment. */
+export async function readTrace(signal: AbortSignal, force = false): Promise<MagpieTrace> {
+  if (!force && cachedTrace && Date.now() - cachedTrace.at < TRACE_TTL_MS) return cachedTrace.trace;
+  const trace = await getJson<MagpieTrace>('/v1/magpie/trace', signal);
+  cachedTrace = { at: Date.now(), trace };
+  return trace;
+}
+
+/**
+ * Magpie's live route stream: one event per routing step (started, model picked,
+ * finished). It carries no data we need — the trace does — but it tells us the
+ * moment something happened, so the tile does not wait for the next poll.
+ */
+export async function openRouteStream(signal: AbortSignal, onEvent: () => void): Promise<void> {
+  const base = (process.env.MAGPIE_URL ?? 'http://127.0.0.1:3425').replace(/\/$/, '');
+  const snapshot = await getJson<{ cursor?: string }>('/v1/magpie/route-events/snapshot', signal);
+  const cursor = snapshot.cursor ?? '';
+  const response = await fetch(`${base}/v1/magpie/route-events?after=${encodeURIComponent(cursor)}`, {
+    headers: { Accept: 'text/event-stream' }, signal, cache: 'no-store',
+  });
+  if (!response.ok || !response.body) throw new Error(`Magpie route events HTTP ${response.status}`);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    for (let split = buffer.indexOf('\n\n'); split >= 0; split = buffer.indexOf('\n\n')) {
+      const frame = buffer.slice(0, split);
+      buffer = buffer.slice(split + 2);
+      // 心跳只是保活，不算数据变化。
+      if (frame.includes('event: route')) onEvent();
+    }
+  }
+}
+
 /** agent id → 显示名。取不到就退回 id本身，不影响磁贴。 */
 async function readAgentNames(signal: AbortSignal): Promise<Map<string, string>> {
   if (agentNames && Date.now() - agentNames.at < AGENT_NAMES_TTL_MS) return agentNames.names;
@@ -130,7 +171,7 @@ function toHop(route: MagpieRoute, index: number): RoutingHop | null {
 
 export async function readRouting(signal: AbortSignal): Promise<RoutingTrace> {
   const [trace, names] = await Promise.all([
-    getJson<MagpieTrace>('/v1/magpie/trace', signal),
+    readTrace(signal),
     readAgentNames(signal),
   ]);
   const routes = Array.isArray(trace.routes) ? trace.routes : [];
@@ -155,14 +196,30 @@ export function toRoutingTrace(routes: readonly MagpieRoute[], names: ReadonlyMa
     return hop ? [hop] : [];
   });
 
+  // 一次请求在 trace 里留下两条：开始时的一条（还在飞）和结束时的一条。
+  // 合成一条：序号取开始那次的（鸟在请求发出的那一刻就飞），状态和耗时取结束那次的。
+  const merged = new Map<string, RoutingHop>();
+  for (const hop of parsed) {
+    const key = `${hop.agent}|${hop.target}|${hop.at}`;
+    const seen = merged.get(key);
+    if (!seen) {
+      merged.set(key, hop);
+      continue;
+    }
+    const finished = seen.status === 0 && hop.status !== 0;
+    const earlier = seen.seq <= hop.seq;
+    merged.set(key, finished && earlier ? { ...seen, status: hop.status, ms: hop.ms } : seen);
+  }
+  const requests = [...merged.values()];
+
   // 只留还在活跃期里的路由：一分钟没人用的模型就该退场，而不是一直挂着。
   // 网关闲着、一条都不剩时保留最近一次，画面不至于空掉。
   const ageOf = (hop: RoutingHop) => {
     const at = Date.parse(hop.at);
     return Number.isFinite(at) ? now - at : 0;
   };
-  const alive = parsed.filter((hop) => ageOf(hop) <= NODE_TTL_MS);
-  const hops = (alive.length ? alive : parsed.slice(-1)).slice(-MAX_HOPS);
+  const alive = requests.filter((hop) => ageOf(hop) <= NODE_TTL_MS);
+  const hops = (alive.length ? alive : requests.slice(-1)).slice(-MAX_HOPS);
 
   // 每个目标模型配上它所属的账号（Magpie 路由页右列显示的就是账号）。
   const accounts = new Map<string, string>();

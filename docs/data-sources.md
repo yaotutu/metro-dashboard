@@ -96,6 +96,19 @@ export default {
 
 需要组合多个插件时可写 `{ "app": "quota", "plugins": ["magpie", "google"], "mode": "page" }`，组内磁贴 ID 要彼此不同。
 
+上游会推数据时（例如 SSE、WebSocket），插件再实现 `subscribe(notify)`：上游一有动静就调 `notify`，看板马上重读并把新快照推给墙上的浏览器，磁砖不用等下一次轮询。返回的函数负责断连接和停定时器。
+
+```ts
+export default {
+  async collect() { return { tiles: [] }; },
+  subscribe(notify) {
+    const source = new EventSource('https://upstream.example/events');
+    source.onmessage = () => notify();
+    return () => source.close();
+  },
+} satisfies CollectionPlugin;
+```
+
 ## 路线 C：推送磁砖（外部主动写入）
 
 适合事件驱动、或只想给外部系统留一小块作用域的场景。看板只负责占坑：项目内部定义磁砖 ID 和密钥，外部系统随时可以改写这块砖的样子和数据，作用域仅限这个 ID。
@@ -142,7 +155,7 @@ curl -X POST http://<看板主机>:17342/api/push/deploy-status \
 - 响应返回 `{ ok, id, updatedAt, tile }`。用 `GET /api/push/<id>`（同样带密钥）可以读回当前状态，方便推送方自查。
 - 错误码：401 密钥缺失或不对，404 槽位未定义，400 请求体或数据契约不合法。
 
-**3. 时序与可靠性**。推送写入即持久化到 `push-state.json`，看板重启不丢。`push` 插件按 5 秒缓存出数，浏览器按 5 秒轮询，推送后约 10 秒内上墙。墙上这块砖的位置和尺寸仍然可以在浏览器里手动调整，与别的源一致。
+**3. 时序与可靠性**。推送写入即持久化到 `push-state.json`，看板重启不丢。`push` 插件盯着这个文件，一有变化就通知看板，浏览器通过 SSE 收到新的快照——推送后约 1 秒内上墙（轮询仍作兜底，流断了也不至于不更新）。墙上这块砖的位置和尺寸仍然可以在浏览器里手动调整，与别的源一致。
 
 ## 怎么写磁贴数据
 

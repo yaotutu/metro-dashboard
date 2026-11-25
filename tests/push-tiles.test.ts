@@ -124,3 +124,25 @@ test('records fresh within staleAfterMs stay visible and older ones drop', async
   assert.equal(recordIsFresh(slot, stale, now), false);
   assert.equal(recordIsFresh({ id: 'no-stale' }, stale, now), true);
 });
+
+test('the push plugin tells the wall as soon as a tile lands', async () => {
+  await withPushFiles(async (dir) => {
+    const plugin = (await import('../plugins/push')).default;
+    let notified = 0;
+    const stop = plugin.subscribe?.(() => { notified += 1; });
+    assert.ok(stop, 'the push plugin has a push channel');
+    try {
+      await writeFile(join(dir, 'push-state.json'), JSON.stringify({
+        deploy: { tile: { id: 'deploy', span: { columns: 1, rows: 1 }, content: { block: 'value', title: '部署', value: '1' } }, updatedAt: new Date().toISOString() },
+      }));
+      const deadline = Date.now() + 3_000;
+      while (!notified && Date.now() < deadline) {
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+      }
+      // 状态文件一落地就通知：墙上不用等下一个轮询。
+      assert.equal(notified, 1);
+    } finally {
+      stop?.();
+    }
+  });
+});
