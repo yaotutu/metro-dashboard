@@ -39,7 +39,7 @@ interface MagpieRoute {
   status?: number;
   ms?: number;
   done?: boolean;
-  order?: { name?: string; provider?: string }[];
+  order?: { name?: string; provider?: string; model?: string }[];
   /** 客户端会话 id：真实客户端（Claude Code、Codex……）发起的请求才有。 */
   session?: string;
   /** Magpie 内部会话 id：记忆、后台任务之类的内部请求挂在它下面。 */
@@ -110,7 +110,10 @@ function isInternalRoute(route: MagpieRoute): boolean {
 
 function toHop(route: MagpieRoute, index: number): RoutingHop | null {
   const agent = route.agent;
-  const served = route.served ?? route.model ?? route.provider;
+  // 请求还在飞的时候，served 还没有，model 可能是"group"这样的占位；
+  // 账号那一行（order）里已经写着它选中的模型——用它，磁砖上立刻就是真模型。
+  const chosen = route.order?.[0]?.model;
+  const served = route.served ?? chosen ?? route.model ?? route.provider;
   if (!agent || !served) return null;
   const provider = route.provider ?? route.order?.[0]?.provider ?? '';
   const seq = typeof route.seq === 'number' && Number.isFinite(route.seq) ? route.seq : index;
@@ -164,7 +167,8 @@ export function toRoutingTrace(routes: readonly MagpieRoute[], names: ReadonlyMa
   // 每个目标模型配上它所属的账号（Magpie 路由页右列显示的就是账号）。
   const accounts = new Map<string, string>();
   for (const route of routes) {
-    const served = route.served ?? route.model ?? route.provider;
+    // 和 toHop 用同一套解析，ID 才对得上。
+    const served = route.served ?? route.order?.[0]?.model ?? route.model ?? route.provider;
     if (!served) continue;
     const provider = route.provider ?? route.order?.[0]?.provider ?? '';
     const id = `${provider}:${shortModel(served)}`;

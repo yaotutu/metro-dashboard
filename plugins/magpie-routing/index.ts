@@ -35,7 +35,9 @@ export function magpieRoutingManifest(trace: RoutingTrace): MetroManifest {
 }
 
 export default {
-  cacheMs: 5_000,
+  // 不缓存：浏览器问一次就取一次 trace。磁贴是"此刻"的画面，
+  // 缓存一秒就慢一秒——磁砖上的鸟比 Magpie 自己的页面晚到，看着像另一台机器。
+  cacheMs: 0,
   timeoutMs: 12_000,
   async collect({ signal }) {
     return magpieRoutingManifest(await readRouting(signal));

@@ -50,7 +50,7 @@ test('the routing manifest ships one tile that refreshes every five seconds', ()
   assert.equal(tile.content.title, '实时路由');
   assert.equal(tile.content.agents[0].name, 'Claude Code');
   assert.equal(tile.content.hops.length, 1);
-  assert.equal(magpieRouting.cacheMs, 5_000);
+  assert.equal(magpieRouting.cacheMs, 0);
 });
 
 test('a model that stopped being used leaves the stage', () => {
@@ -72,6 +72,28 @@ test('an idle gateway keeps the last routing on the stage', () => {
   assert.equal(trace.agents.length, 1);
   assert.equal(trace.targets.length, 1);
   assert.equal(trace.hops.length, 1);
+});
+
+test('a request still in flight shows the model Magpie already picked', () => {
+  // 请求还在飞：served 还没有，model 是"group"这种占位。
+  // 账号那一行已经写着它选中的模型——磁砖上立刻就该是它。
+  const inflight = route({
+    seq: 5, time: '2026-11-25T00:08:09.000000+08:00', served: undefined, model: 'group',
+    status: undefined, ms: undefined, done: false,
+    order: [{ name: 'MiniMax (China)', provider: 'minimax-cn', model: 'MiniMax-M3.1-Flash' }],
+  });
+  const trace = toRoutingTrace([inflight], new Map([['claude', 'Claude Code']]), NOW);
+  assert.deepEqual(trace.targets.map(({ id, name }) => ({ id, name })), [
+    { id: 'minimax-cn:MiniMax-M3.1-Flash', name: 'MiniMax-M3.1-Flash' },
+  ]);
+  // 请求跑完之后节点还是同一个，不会先冒出"group"再换人。
+  const finished = route({
+    seq: 6, time: '2026-11-25T00:08:09.000000+08:00', served: 'MiniMax-M3.1-Flash', status: 200,
+    order: [{ name: 'MiniMax (China)', provider: 'minimax-cn', model: 'MiniMax-M3.1-Flash' }],
+  });
+  const both = toRoutingTrace([inflight, finished], new Map([['claude', 'Claude Code']]), NOW);
+  assert.deepEqual(both.targets.map(({ id }) => id), ['minimax-cn:MiniMax-M3.1-Flash']);
+  assert.equal(both.hops.length, 2);
 });
 
 test('the manifest parser keeps well-formed routing blocks and drops broken ones', () => {
