@@ -21,7 +21,7 @@ function until(iso?: string): string | null {
 
 /** The `meters` content block: quota-style gauges with a reset-countdown back face. */
 export default function AccountCard({ spec, span, motionControl }: { spec: MetersBlock; span: TileSpan; motionControl?: ReactNode }) {
-  const { title, source, icon } = spec;
+  const { title, source, icon, note } = spec;
   const dimensions = useTileDimensions(span);
   const { items, balance, showUsed } = meterPresentation(spec, dimensions);
   const count = items.length;
@@ -65,6 +65,7 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
             </span>
           </p>
         )}
+        {!count && note && <p className="account-note" title={note}>{note}</p>}
       </div>
       {caption}
     </>
@@ -72,6 +73,7 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
 
   // The moving faces are hidden from assistive tech, so the description carries everything they show.
   const summary = [
+    ...(note ? [note] : []),
     ...spec.items.map((item) => `${item.label} 剩余 ${Math.round(item.value * 100)}%`),
     ...(spec.balance ? [`余额 ${spec.balance}`] : []),
     ...resets.map(({ label, at }) => `${label} 重置 ${at}`),

@@ -48,6 +48,8 @@ export type RoutingHop = {
 export type ContentBlock =
   | { block: 'value'; value: string; label?: string; unit?: string; icon?: TileIcon; flip?: ValueFace; caption?: string; variant?: 'iconic' | 'headline' }
   | { block: 'meters'; title: string; source: string; icon?: TileIcon; balance?: string;
+      /** 读不到额度时写清原因（例如账号已停用），磁砖别凭空消失。 */
+      note?: string;
       items: { id: string; label: string; value: number; lowAt?: number; resetsAt?: string }[] }
   | { block: 'cluster'; label: string; columns?: number; compactColumns?: number;
       items: { id: string; title: string; value: string; unit?: string; icon?: TileIcon; tone?: TileTone }[] }
@@ -198,8 +200,12 @@ export function parseMetersBlock(raw: Record<string, unknown>, labelAsId = false
     }];
   });
   const amount = typeof balance === 'string' ? balance.trim() : '';
-  if (!readings.length && !amount) return null;
-  return { block: 'meters', title, source, items: readings, ...iconField(raw), ...(amount ? { balance: amount } : {}) };
+  const reason = typeof raw.note === 'string' ? raw.note.trim() : '';
+  if (!readings.length && !amount && !reason) return null;
+  return {
+    block: 'meters', title, source, items: readings, ...iconField(raw),
+    ...(amount ? { balance: amount } : {}), ...(reason ? { note: reason } : {}),
+  };
 }
 
 /** A routing stage keeps a handful of nodes on each side and a short tail of hops. */

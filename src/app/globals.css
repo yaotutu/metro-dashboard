@@ -72,6 +72,8 @@ body {
 .account-overview[data-single='true'] .quota-windows { flex-basis: 55%; }
 .account-face > .balance { flex: 1 1 max(104px, calc(var(--type-unit) * 1.3)); }
 .account-face > .balance[data-primary='true'] { flex-basis: 100%; }
+/* 读不到额度时，原因占住读数的位置。 */
+.account-note { flex: 1 1 100%; margin: 0; font-size: var(--tile-font-title); line-height: 1.2; color: var(--tile-secondary); overflow-wrap: anywhere; }
 .account-reset { min-width: 0; display: grid; align-content: center; gap: clamp(6px, calc(var(--type-unit) * .095), 13px); }
 .account-reset h3 { margin: 0; font-size: var(--tile-font-title); font-weight: 400; line-height: 1.15; }
 .account-reset ul { margin: 0; padding: 0; list-style: none; display: grid; gap: clamp(4px, calc(var(--type-unit) * .072), 10px); }

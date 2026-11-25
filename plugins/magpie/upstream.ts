@@ -2,8 +2,9 @@
  * Magpie 适配器（本地 AI 网关，https://github.com/yetone/magpie）
  *
  * 数据源：
- *   GET {MAGPIE_URL}/v1/magpie/quotas  各账号额度（订阅型/套餐型/余额型，失败账号带 error）
- *   GET {MAGPIE_URL}/v1/magpie/usage   近 30 天用量统计 + 按日序列
+ *   GET {MAGPIE_URL}/v1/magpie/quotas    各账号额度（订阅型/套餐型/余额型，失败账号带 error）
+ *   GET {MAGPIE_URL}/v1/magpie/accounts  账号清单（含被关掉的账号）
+ *   GET {MAGPIE_URL}/v1/magpie/usage     近 30 天用量统计 + 按日序列
  */
 import type { QuotaAccount, QuotaWindow } from '../_shared/quota';
 
@@ -35,6 +36,13 @@ interface MagpieUsage {
   cache_read?: number;
   cost?: number;
   series?: { label?: string; time?: string; calls?: number }[];
+}
+
+/** One row of the account roster: which providers exist, and whether they are switched on. */
+interface MagpieAccountEntry {
+  provider?: string;
+  providerName?: string;
+  on?: boolean;
 }
 
 /** 把 Magpie 的窗口名翻译为短中文标签（磁贴单行展示，尽量精简） */
@@ -107,16 +115,43 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/**
+ * Accounts Magpie knows but does not report quota for — a switched-off account
+ * disappears from the quota list entirely. Keep it on the wall with the reason,
+ * so the wall never loses a card without saying why.
+ */
+export function switchedOffAccounts(
+  roster: { data?: MagpieAccountEntry[] } | undefined,
+  known: readonly QuotaAccount[],
+): QuotaAccount[] {
+  const seen = new Set(known.map(({ id }) => id));
+  return (roster?.data ?? []).flatMap((entry) => {
+    const provider = entry.provider?.trim();
+    if (!provider) return [];
+    const id = `magpie:${provider}`;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    return [{
+      id,
+      name: entry.providerName?.trim() || provider,
+      windows: [],
+      error: entry.on === false ? '账号已停用' : '没有额度数据',
+    }];
+  });
+}
+
 export async function readMagpie(signal: AbortSignal) {
-  const [quotasResult, usageResult] = await Promise.allSettled([
+  const [quotasResult, usageResult, rosterResult] = await Promise.allSettled([
     getJson<{ data?: MagpieQuotaEntry[] }>('/v1/magpie/quotas', signal),
     getJson<MagpieUsage>('/v1/magpie/usage', signal).then(toUsageSummary),
+    getJson<{ data?: MagpieAccountEntry[] }>('/v1/magpie/accounts', signal),
   ]);
   if (quotasResult.status === 'rejected') throw quotasResult.reason;
   const quotas = quotasResult.value;
   const usage = usageResult.status === 'fulfilled' ? usageResult.value : null;
   if (!Array.isArray(quotas?.data)) throw new Error('Magpie quotas did not return an account list');
   const accounts = quotas.data.map(toAccount);
+  if (rosterResult.status === 'fulfilled') accounts.push(...switchedOffAccounts(rosterResult.value, accounts));
   if (accounts.length && accounts.every((account) => account.error) && !usage) {
     throw new Error('Magpie did not return usable quota or usage data');
   }

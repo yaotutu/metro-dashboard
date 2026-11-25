@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import google, { googleManifest } from '../plugins/google';
 import magpie, { magpieManifest } from '../plugins/magpie';
+import { switchedOffAccounts } from '../plugins/magpie/upstream';
 import { applyTileLayout } from '../src/lib/protocol/tile-layout';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 const account = (id: string, windows: { id: string; label: string; remainingFraction: number; resetsAt?: string }[], balance?: string) => ({
@@ -19,20 +20,50 @@ test('Magpie accounts retain stable ids, original hues, sizing and all MiniMax w
     account('empty', []),
     account('nan', [{ ...windows[0], remainingFraction: Number.NaN }]),
   ], null);
-  assert.deepEqual(tiles.map(({ id }) => id), ['magpie:quota:a', 'magpie:quota:b', 'magpie:quota:magpie:minimax-cn']);
-  assert.deepEqual(tiles.slice(0, 2).map(({ tone }) => tone), ['accent', 'violet']);
-  assert.deepEqual(tiles[1].span, { columns: 4, rows: 2 });
-  assert.equal(tiles[1].sizeOptions?.length, 20);
-  assert.ok(tiles[1].sizeOptions?.some(({ label }) => label === '1×1'));
-  const balance = tiles[1].content;
+  // 读不到额度的账号也留在墙上，只是把原因写清楚。
+  assert.deepEqual(tiles.map(({ id }) => id), ['magpie:quota:a', 'magpie:quota:hidden', 'magpie:quota:b', 'magpie:quota:magpie:minimax-cn']);
+  assert.deepEqual([tiles[0], tiles[2]].map(({ tone }) => tone), ['accent', 'violet']);
+  assert.deepEqual(tiles[2].span, { columns: 4, rows: 2 });
+  assert.equal(tiles[2].sizeOptions?.length, 20);
+  assert.ok(tiles[2].sizeOptions?.some(({ label }) => label === '1×1'));
+  const balance = tiles[2].content;
   assert.ok(balance.block === 'meters');
   assert.equal(balance.icon, 'wallet');
   assert.equal(balance.balance, '62 credits');
-  const miniMax = tiles[2];
+  const miniMax = tiles[3];
   assert.deepEqual(miniMax.span, { columns: 4, rows: 2 });
   assert.equal(miniMax.tone, 'violet');
   assert.ok(miniMax.content.block === 'meters');
   assert.deepEqual(miniMax.content.items, windows.map(({ id, label, remainingFraction }) => ({ id, label, value: remainingFraction })));
+  const hidden = tiles[1].content;
+  assert.ok(hidden.block === 'meters');
+  assert.equal(hidden.note, 'unavailable');
+  assert.deepEqual(hidden.items, []);
+});
+
+test('an account Magpie switched off keeps its card and says why', () => {
+  // 账号被关掉后 Magpie 不再报额度，磁砖不该凭空消失。
+  const off = switchedOffAccounts({ data: [
+    { provider: 'codex', providerName: 'Codex', on: false },
+    { provider: 'kimi-code-cn', providerName: 'Kimi Code (China)', on: true },
+  ] }, []);
+  assert.deepEqual(off.map(({ id, name, error }) => ({ id, name, error })), [
+    { id: 'magpie:codex', name: 'Codex', error: '账号已停用' },
+    { id: 'magpie:kimi-code-cn', name: 'Kimi Code (China)', error: '没有额度数据' },
+  ]);
+  // 已经报过额度的账号不重复出现。
+  assert.deepEqual(switchedOffAccounts({ data: [{ provider: 'codex', providerName: 'Codex', on: false }] }, [
+    { id: 'magpie:codex', name: 'Codex', windows: [] },
+  ]), []);
+
+  // 这块砖仍然是原来那张 Codex：同样的 ID、尺寸和颜色，只是没有读数。
+  const { tiles } = magpieManifest([...off.map((entry) => ({ ...entry, id: entry.id }))], null);
+  const codex = tiles.find(({ id }) => id === 'magpie:quota:magpie:codex');
+  assert.ok(codex, 'the Codex card stays on the wall');
+  assert.deepEqual(codex.span, { columns: 4, rows: 2, compact: { columns: 2, rows: 2 } });
+  assert.equal(codex.tone, 'accent');
+  assert.ok(codex.content.block === 'meters');
+  assert.equal(codex.content.note, '账号已停用');
 });
 
 test('Codex and Gemini have independent layout priorities and featured sizes', () => {
