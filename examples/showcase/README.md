@@ -8,3 +8,5 @@ DASHBOARD_CONFIG=examples/showcase/dashboard.json pnpm start
 ```
 
 演示使用模拟数据，仍在原首页和 `17342` 端口提供服务。FreeKiosk 只需刷新。录制后如需恢复业务看板，先停止演示实例，再不带 `DASHBOARD_CONFIG` 运行 `pnpm start`。
+
+默认使用中文演示数据。录制英文素材时，在同一个启动命令前增加 `SHOWCASE_LANGUAGE=en`。
