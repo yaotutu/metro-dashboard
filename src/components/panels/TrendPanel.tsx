@@ -16,7 +16,9 @@ export default function TrendPanel({ spec, span, motionControl }: { spec: Extrac
   const hatch = useId();
   const { columns, rows } = useTileDimensions(span);
   const { points, title, source, unit, valueLabel, latestSuffix } = spec;
-  const density = columns === 1 || rows === 1 ? 'summary' : columns >= 4 && points.length > 1 ? 'preview' : 'ticker';
+  const density = columns === 1 || rows === 1 ? 'summary'
+    : points.length > 1 ? 'preview' : 'ticker';
+  const flow = columns > rows ? 'wide' : rows > columns ? 'tall' : 'square';
   const unitText = unit ? ` ${unit}` : '';
   const split = Math.ceil(points.length / 2);
   const latest = points.at(-1);
@@ -46,7 +48,7 @@ export default function TrendPanel({ spec, span, motionControl }: { spec: Extrac
   const readout = <LiveValue value={latestReading}>{latestValue}{unit && <small>{unitText}</small>}</LiveValue>;
 
   return (
-    <section ref={panel} className="tile-view trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view} data-density={density}
+    <section ref={panel} className="tile-view trend-content" aria-label={`${source} · ${title}${unit ? `（${unit}）` : ''}`} data-view={view} data-density={density} data-flow={flow}
       data-no-tile-tilt={!glance || undefined}>
       {!glance && <h2 className="trend-detail-title" title={`${title}${unitText}`}>{title}{unit && <span> · {unit}</span>}</h2>}
       {summary && <div className="trend-summary">

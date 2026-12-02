@@ -16,6 +16,19 @@ pnpm start
 
 如果从双服务版本升级，将 `collector-llm/.env` 中使用中的插件配置迁到根目录 `.env.local`，将指向旧本机采集器的 `quota` 源改成 `plugins: ["magpie", "google"]`，保留 `app: "quota"`。停止旧的两个实例，再用上面的命令启动。新版默认配置已经完成这项修改。
 
+## 演示模式
+
+演示模式用模拟数据展示 Windows Phone 风格的动态磁贴，不需要配置真实账号或上游凭证。横屏可左右滑动：首屏是全幅照片、实时路由和关键读数，右侧还有流量趋势、额度预警、照片轮播和可翻面的服务状态。
+
+先停止当前看板实例并等待端口释放，再启动演示配置：
+
+```bash
+pnpm build
+DASHBOARD_CONFIG=dashboard.showcase.json pnpm start
+```
+
+演示仍使用原首页和 `17342` 端口；FreeKiosk 只需刷新，不用改 URL。要恢复业务看板，停止演示实例后不带 `DASHBOARD_CONFIG` 运行 `pnpm start`。演示配置见 [dashboard.showcase.json](./dashboard.showcase.json)，数据见 [showcase 插件](./plugins/showcase/index.ts)。录屏、截图和 GIF 是本地导出文件，放在 `artifacts/`，不纳入 Git。
+
 ## 接入数据与配置看板
 
 从 [看板使用与数据接入](./docs/data-sources.md) 开始。指南包含可直接上墙的 NAS 示例、HTTP JSON 和服务端插件两条接入路线、六种磁贴模板的字段、完整 Manifest 示例、推送磁砖（`POST /api/push/<id>`）用法，以及 `/api/sources`、`/api/feed/<id>` 和推送通道 `/api/feed/<id>/stream` 的排查方法。

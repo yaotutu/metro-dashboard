@@ -1,0 +1,4 @@
+{
+  "title": "Metro Studio · 演示模式",
+  "sources": [{ "plugin": "showcase", "mode": "page" }]
+}

@@ -52,16 +52,23 @@ const reverse = (segment: Segment): Segment => ({
   p0: segment.p3, c1: segment.c2, c2: segment.c1, p3: segment.p0,
 });
 
-/** 请求的航线：agent → Magpie → 模型，两段三次贝塞尔。 */
-function pathSegments(agent: Box, hub: Box, target: Box): Segment[] {
-  const start = agent.right + FLIGHT_GAP;
-  const end = target.left - FLIGHT_GAP;
-  const midA = (start + hub.cx) / 2;
-  const midB = (hub.cx + end) / 2;
-  return [
-    { p0: { x: start, y: agent.midY }, c1: { x: midA, y: agent.midY }, c2: { x: midA, y: hub.midY }, p3: { x: hub.cx, y: hub.midY } },
-    { p0: { x: hub.cx, y: hub.midY }, c1: { x: midB, y: hub.midY }, c2: { x: midB, y: target.midY }, p3: { x: end, y: target.midY } },
-  ];
+/** Both static wires and moving birds follow the layout's flow axis. */
+function routeSegment(from: Box, to: Box, vertical: boolean, inset = 0, fromCenter = false, toCenter = false): Segment {
+  if (vertical) {
+    const start = fromCenter ? from.midY : from.bottom + inset;
+    const end = toCenter ? to.midY : to.top - inset;
+    const mid = (start + end) / 2;
+    return { p0: { x: from.cx, y: start }, c1: { x: from.cx, y: mid }, c2: { x: to.cx, y: mid }, p3: { x: to.cx, y: end } };
+  }
+  const start = fromCenter ? from.cx : from.right + inset;
+  const end = toCenter ? to.cx : to.left - inset;
+  const mid = (start + end) / 2;
+  return { p0: { x: start, y: from.midY }, c1: { x: mid, y: from.midY }, c2: { x: mid, y: to.midY }, p3: { x: end, y: to.midY } };
+}
+
+function wirePath(from: Box, to: Box, vertical: boolean) {
+  const { p0, c1, c2, p3 } = routeSegment(from, to, vertical);
+  return `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`;
 }
 
 const easeInOut = (t: number) => (t < .5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
@@ -97,6 +104,7 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
   const [boxes, setBoxes] = useState<Boxes>(emptyBoxes);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   // 磁贴太小就只留骨架：图标、磁线和标题。
+  const vertical = stageSize.height > stageSize.width;
   const brief = stageSize.width > 0 && (stageSize.width < 460 || stageSize.height < 190);
 
   const clockRef = useRef(0);
@@ -189,7 +197,7 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
 
   // 节点换了就重新量一次位置（退场淡出的节点也算，它们还在墙上占位）。
   const nodeKey = `${agentRows.map(({ id }) => id).join('|')}//${targetRows.map(({ id }) => id).join('|')}`;
-  useLayoutEffect(() => { measure(); }, [measure, nodeKey, brief]);
+  useLayoutEffect(() => { measure(); }, [measure, nodeKey, brief, vertical]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -315,7 +323,7 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
         const elapsed = clockRef.current - flight.start;
         if (elapsed < 0) { element.style.opacity = '0'; continue; }
         if (elapsed > flight.duration) { element.style.opacity = '0'; finished.push(flight.key); continue; }
-        const place = placeBird(boxesRef.current, flight, elapsed / flight.duration);
+        const place = placeBird(boxesRef.current, flight, elapsed / flight.duration, vertical);
         if (!place) { element.style.opacity = '0'; continue; }
         element.style.opacity = '1';
         element.style.transform = `translate3d(${place.x}px, ${place.y}px, 0) rotate(${place.angle}deg) scaleX(${place.mirror}) translate(-50%, -50%)`;
@@ -328,7 +336,7 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [reduced, measure, geometryChanged]);
+  }, [reduced, measure, geometryChanged, vertical]);
 
   const lastAgentFor = useMemo(() => {
     const map = new Map<string, string>();
@@ -345,10 +353,9 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
     for (const node of agentRows) {
       const box = boxes.agents.get(node.id);
       if (!box) continue;
-      const mid = (box.right + hub.left) / 2;
       list.push({
         key: `agent-${node.id}`,
-        d: `M ${box.right} ${box.midY} C ${mid} ${box.midY}, ${mid} ${hub.midY}, ${hub.left} ${hub.midY}`,
+        d: wirePath(box, hub, vertical),
         hue: hueFor(node.id),
         live: livePair?.agent === node.id,
         retired: retiredIds.has(node.id),
@@ -357,12 +364,11 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
     for (const node of targetRows) {
       const box = boxes.targets.get(node.id);
       if (!box) continue;
-      const mid = (hub.right + box.left) / 2;
       const owner = lastAgentFor.get(node.id);
       const live = livePair?.target === node.id;
       list.push({
         key: `target-${node.id}`,
-        d: `M ${hub.right} ${hub.midY} C ${mid} ${hub.midY}, ${mid} ${box.midY}, ${box.left} ${box.midY}`,
+        d: wirePath(hub, box, vertical),
         // 飞起来的那条线跟着这只鸟的 agent 走。
         hue: live ? hueFor(livePair.agent) : owner ? hueFor(owner) : '#ffffff',
         live,
@@ -370,11 +376,11 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
       });
     }
     return list;
-  }, [boxes, agentRows, targetRows, retiredIds, lastAgentFor, flights]);
+  }, [boxes, agentRows, targetRows, retiredIds, lastAgentFor, flights, vertical]);
 
   return (
     <section className="tile-view routing-content" aria-label={`${source} · ${title}`} data-brief={brief || undefined}>
-      <div className="routing-stage" ref={stageRef}>
+      <div className="routing-stage" data-flow={vertical ? 'vertical' : 'horizontal'} ref={stageRef}>
         <svg className="routing-wires" aria-hidden="true" focusable="false">
           {wires.map((wire) => (
             <path key={wire.key} className="routing-wire" d={wire.d}
@@ -427,12 +433,12 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
 }
 
 /** Where the bird is at this moment, and which way it faces. */
-function placeBird(boxes: Boxes, flight: Flight, progress: number) {
+function placeBird(boxes: Boxes, flight: Flight, progress: number, vertical: boolean) {
   const agent = boxes.agents.get(flight.agent);
   const target = boxes.targets.get(flight.target);
   const hub = boxes.hub;
   if (!agent || !target || !hub) return null;
-  const segments = pathSegments(agent, hub, target);
+  const segments = [routeSegment(agent, hub, vertical, FLIGHT_GAP, false, true), routeSegment(hub, target, vertical, FLIGHT_GAP, true)];
   const ordered = flight.kind === 'request' ? segments : [...segments].reverse().map(reverse);
   const lengths = ordered.map((segment) => Math.hypot(segment.p3.x - segment.p0.x, segment.p3.y - segment.p0.y));
   const total = lengths.reduce((sum, length) => sum + length, 0) || 1;

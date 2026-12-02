@@ -47,5 +47,8 @@ next-env.d.ts
 # runtime service log
 /server.log
 
+# local showcase recordings and screenshots
+/artifacts/
+
 # pushed tile state (runtime data; slot definitions live in push-tiles.json)
 /push-state.json

@@ -134,6 +134,33 @@ body {
   -webkit-line-clamp: 2;
   white-space: normal;
 }
+/* The short strip reads left to right; tall notes spend space on text, not chrome. */
+.notice-content[data-flow='strip'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--tile-pad);
+}
+.notice-content[data-flow='tall'] .notice-heading .tile-caption { white-space: normal; }
+.notice-open { display: inline; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.notice-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 32px);
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--muted);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.notice-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.notice-dialog h2 { font-size: 1.25rem; margin: 0 0 12px; }
+.notice-dialog p { white-space: pre-wrap; }
+.notice-dialog form { margin-block-start: 16px; }
+.notice-dialog button { border: 1px solid currentColor; padding: 6px 14px; cursor: pointer; }
 .notice-copy {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -147,6 +174,7 @@ body {
 }
 .notice-copy[data-rows='1'] { -webkit-line-clamp: 1; }
 .notice-copy[data-rows='2'] { -webkit-line-clamp: 3; }
+.notice-content[data-flow='tall'] .notice-copy { -webkit-line-clamp: unset; }
 .notice-source { flex: none; margin-block-start: auto; font-size: var(--tile-font-meta); color: var(--tile-secondary); }
 
 .trend-tile { --tile-background: var(--trend); --tile-color: var(--chart-ink); --tile-secondary: var(--chart-muted); }
@@ -159,7 +187,10 @@ body {
 }
 .trend-content { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; }
 .trend-content[data-view='glance'] { grid-template-rows: minmax(0, 1fr) auto; }
-.trend-content[data-view='glance'][data-density='preview'] {
+.trend-content[data-view='glance'][data-density='preview']:not([data-flow='wide']) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.trend-content[data-view='glance'][data-density='preview'][data-flow='wide'] {
   grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr);
   column-gap: clamp(8px, calc(var(--type-unit) * .14), 18px);
 }
@@ -218,6 +249,18 @@ body {
 .routing-wire[data-retired='true'] { opacity: 0; transition: opacity .6s ease; }
 @keyframes routing-flow { to { stroke-dashoffset: -15; } }
 .routing-column { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; align-items: flex-start; gap: clamp(6px, calc(var(--type-unit) * .08), 18px); }
+.routing-stage[data-flow='vertical'] {
+  grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: clamp(4px, calc(var(--type-unit) * .12), 20px);
+}
+.routing-stage[data-flow='vertical'] .routing-column {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-evenly;
+  align-content: center;
+  gap: 4px;
+}
+.routing-stage[data-flow='vertical'] .routing-hub { justify-self: center; }
 .routing-targets { align-items: flex-end; }
 /* 节点贴着文字收紧：电线正好落在文字边上，不留空当。
    彩条画在靠中枢的那一侧，线落在彩条上，一眼知道这条线归谁。 */
