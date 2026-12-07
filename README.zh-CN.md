@@ -8,6 +8,20 @@ Metro Dashboard 把服务状态、模型路由、使用额度和趋势做成一�
 
 ![Metro Dashboard 演示：左右滑动浏览动态磁贴](./docs/media/metro-showcase.gif)
 
+## 快速体验
+
+准备 Git、Node.js 20.9 或更新版本，以及 pnpm 12.10.1。在 macOS、Linux 或 WSL 的终端中运行：
+
+```sh
+git clone https://github.com/yaotutu/metro-dashboard.git
+cd metro-dashboard
+pnpm install --frozen-lockfile
+pnpm build
+DASHBOARD_CONFIG=examples/showcase/dashboard.json pnpm start
+```
+
+用同一局域网的浏览器打开主机局域网 IP 的 `17342` 端口。演示墙使用模拟数据，无需凭证。[配置自己的看板](./docs/getting-started.md#配置自己的看板) · [插件目录](./docs/index.md#插件目录) · [数据接入](./docs/data-sources.md)
+
 ## 磁贴能做什么
 
 - **看见请求走哪条路。** 实时路由砖用一只飞鸟串起发出请求的 Agent、Magpie 和选中的模型。新请求来了，路径会动起来。

@@ -8,6 +8,34 @@ Metro Dashboard turns service health, model routing, quotas, and trends into til
 
 ![Metro Dashboard in English: scrolling across two screens of live tiles](./docs/media/showcase-en.gif)
 
+## Try it
+
+Install Git, Node.js 20.9 or newer, and pnpm 12.10.1. Run these commands in a macOS, Linux, or WSL shell:
+
+```sh
+git clone https://github.com/yaotutu/metro-dashboard.git
+cd metro-dashboard
+pnpm install --frozen-lockfile
+pnpm build
+SHOWCASE_LANGUAGE=en DASHBOARD_CONFIG=examples/showcase/dashboard.json pnpm start
+```
+
+On the same network, open the host machine's LAN IP on port `17342`. The demo uses simulated data and needs no credentials.
+
+To set up your own wall, copy this into `dashboard.local.json` in the repository root:
+
+```json
+{
+  "title": "My Dashboard",
+  "sources": [
+    { "plugin": "clock", "size": "square", "config": { "title": "London", "timeZone": "Europe/London" } },
+    { "app": "nas", "url": "/examples/nas-app.json" }
+  ]
+}
+```
+
+Stop the demo with Ctrl+C and run `DASHBOARD_CONFIG=dashboard.local.json pnpm start`. Open the same page to see the clock and sample NAS readings. Add plugins or JSON feeds under `sources`, and put any credentials in the server environment or `.env.local`. [Setup guide](./docs/getting-started.md) · [Plugin catalog](./docs/index.md#插件目录) · [Data integration](./docs/data-sources.md) (Chinese)
+
 ## What the tiles can do
 
 - **Follow a request.** The routing tile animates a bird along the path from an agent through Magpie to the selected model.

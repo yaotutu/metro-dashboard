@@ -2,14 +2,13 @@
 
 ## 先跑起来
 
-在项目根目录按 [README](./getting-started.md) 启动看板。本机打开 `http://localhost:17342`，手机或平板打开 `http://<看板主机的局域网 IP>:17342`。默认业务配置包含 Magpie 路由、额度、GitHub Stars 和照片；部分来源需要上游凭证。
-
-竖屏上下滚动，横屏左右滚动。长按磁贴进入编辑，可以拖动或通过底栏调整大小。鼠标也可以右键进入编辑。横竖屏排列分别保存在浏览器中。「恢复默认排列」清除当前浏览器的排列和尺寸覆盖。
+先按 [快速开始](./getting-started.md) 运行演示墙，或用自己的配置启动。以下示例修改你当前启用的配置文件。默认是 `dashboard.config.json`，也可以通过 `DASHBOARD_CONFIG` 指向另一份文件。
 
 ## 选接入方式
 
 | 你手头有什么 | 怎么接 |
 | --- | --- |
+| 需要时间、天气、GitHub Stars 等现成集成 | 从 [插件目录](./index.md#插件目录) 复制配置到 `sources` |
 | 已有服务，能够通过 HTTP 返回磁贴 JSON | 在 `dashboard.config.json` 的 `sources` 加一条 `url`，看板服务定期读取 |
 | 上游返回业务原始数据、需要认证、需要聚合多个请求，或只提供本机文件 | 在 `plugins/<id>/index.ts` 写采集插件，在 `sources` 用 `plugin` 启用 |
 | 外部系统想主动推送（事件驱动、无 HTTP 服务端） | 走推送磁砖：项目内占好槽位，外部用 `POST /api/push/<id>` 写入，见路线 C |
@@ -34,7 +33,7 @@
 }
 ```
 
-刷新看板，应看到追加的 **NAS 存储** 和 **CPU 温度** 两块磁贴。示例文件也能直接通过 `http://localhost:17342/examples/nas-app.json` 查看。 [完整示例 JSON](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/nas-app.json)
+刷新看板，应看到追加的 **NAS 存储** 和 **CPU 温度** 两块磁贴。也可以在看板地址后加 `/examples/nas-app.json` 查看原始 JSON。 [完整示例 JSON](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/nas-app.json)
 
 接入真实服务时，将 `url` 换成看板主机能访问的 HTTP 地址，例如 `http://127.0.0.1:8080/tiles.json`。让该地址通过 `GET` 返回下面这样的 JSON。保留同一个 `app` 和磁贴 `id`，浏览器就能沿用之前的排列。
 
@@ -69,14 +68,19 @@
 ```ts
 import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 
+async function collectTile() {
+  return {
+    template: 'gauge' as const,
+    title: 'NAS 存储',
+    data: { items: [{ id: 'pool', label: '存储池', value: 0.62, lowAt: 0.2 }] },
+  };
+}
+
 export default defineCollectionPlugin({
   metadata: { id: 'nas', title: 'NAS', description: 'Show NAS storage.', kind: 'integration' },
-  async collectTile() {
-    return {
-      template: 'gauge',
-      title: 'NAS 存储',
-      data: { items: [{ id: 'pool', label: '存储池', value: 0.62, lowAt: 0.2 }] },
-    };
+  collectTile,
+  async collect() {
+    return { tiles: [{ id: 'storage', ...await collectTile() }] };
   },
 });
 ```
@@ -87,20 +91,17 @@ export default defineCollectionPlugin({
 { "plugin": "nas", "name": "NAS", "mode": "tile" }
 ```
 
-生产模式先停止旧实例，再用 `pnpm build` 和 `pnpm start` 启动。开发模式重启 `pnpm dev`。两种流程都会自动生成插件注册表。
+生产模式先停止旧实例，再用 `pnpm build` 和 `pnpm start` 启动。开发模式重启 `pnpm dev`。两种流程都会自动生成插件注册表。要在文档站目录中收录该插件，再添加 `docs/plugins/nas.md`，首行写 `# NAS`。
 
 验证示例磁贴后，把示例读数换成真实上游数据。用 `defineCollectionPlugin` 声明插件 ID、元数据及可用参数，把请求、认证和字段转换留在插件目录，向上游请求传递 `collectTile({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/collection-plugin.ts) · [Magpie 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/magpie/) · [Google 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/google/)
 
-
 上游会推数据时（例如 SSE、WebSocket），插件再实现 `subscribe(notify)`：上游一有动静就调 `notify`，看板马上重读并把新快照推给墙上的浏览器，磁砖不用等下一次轮询。返回的函数负责断连接和停定时器。
-
-
 
 ## 路线 C：推送磁砖（外部主动写入）
 
-适合事件驱动、或只想给外部系统留一小块作用域的场景。看板只负责占坑：项目内部定义磁砖 ID 和密钥，外部系统随时可以改写这块砖的样子和数据，作用域仅限这个 ID。
+适合部署结果、设备状态等事件驱动的数据。管理员为磁贴登记 ID 和密钥，外部系统用该密钥更新对应磁贴的内容。
 
-**1. 占坑**。在仓库根新建 `push-tiles.json`：
+**1. 登记槽位。** 在仓库根新建 `push-tiles.json`：
 
 ```json
 {
@@ -119,13 +120,26 @@ export default defineCollectionPlugin({
 
 - `id` 加密钥是唯一硬绑定。`tokenEnv` 从看板进程环境读密钥（`.env.local` 可配），开发期也可用 `"token": "明文"`。每块砖用独立密钥，泄露也只影响这一块。
 - 槽位上的 `template` / `title` / `span` / `tone` 是**默认样子**：推送方没指定的字段才用它，全不写也能推。
-- `staleAfterMs` 可选：超过这么久没收到推送，砖自动从墙上撤下。
-- 默认配置已启用 `push` 源，无需改 `dashboard.config.json`。槽位文件按修改时间热加载。
+- 可用 `staleAfterMs` 设置数据有效期。过期后，已注册的磁贴会回到等待内容的状态。
+槽位文件按修改时间重新读取。给看板进程设置 `PUSH_TOKEN_DEPLOY`，然后在看板配置的 `sources` 中加一条插件声明，`slot` 要和槽位 ID 一致：
 
-**2. 推送**：
+```json
+{
+  "app": "deploy-status",
+  "plugin": "push",
+  "size": "wide",
+  "tone": "petrol",
+  "config": { "slot": "deploy-status" }
+}
+```
+
+每个要显示的槽位需要一条独立声明。墙上展示的默认尺寸和色相由来源配置决定，推送体的 `span` 和 `tone` 可在推送接口返回的记录中读回。
+
+**2. 推送。** 在发送端的 shell 中设置相同的 `PUSH_TOKEN_DEPLOY`，把下列示例地址换成你的看板主机地址。
 
 ```bash
-curl -X POST http://<看板主机>:17342/api/push/deploy-status \
+DASHBOARD_URL=http://192.168.1.50:17342
+curl -fsS -X POST "$DASHBOARD_URL/api/push/deploy-status" \
   -H "Authorization: Bearer $PUSH_TOKEN_DEPLOY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -137,7 +151,7 @@ curl -X POST http://<看板主机>:17342/api/push/deploy-status \
   }'
 ```
 
-- `template` / `title` / `span` / `tone` / `data` 全部可选，按字段合并：推送体优先，缺什么用槽位默认补。同一块砖这次推 `stat`、下次推 `note` 都行，ID 不变，浏览器里保存的布局位置也不变。
+- `template`、`title`、`span` 和 `tone` 优先使用请求里的值，省略时采用槽位默认值。请求或槽位至少要有一个 `template`，请求中的 `data` 必须满足该模板的字段要求。切换模板时仍用同一槽位 ID，浏览器会保留布局位置。
 - `data` 按当次选中的模板契约校验，不合格返回 400 并说明原因，已展示的数据不被污染。数据契约见上文六种模板表。
 - 响应返回 `{ ok, id, updatedAt, tile }`。用 `GET /api/push/<id>`（同样带密钥）可以读回当前状态，方便推送方自查。
 - 错误码：401 密钥缺失或不对，404 槽位未定义，400 请求体或数据契约不合法。
@@ -179,7 +193,7 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 }
 ```
 
-完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo` 和 `routing`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) · [模块示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/hello-manifest.js)
+完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo`、`clock` 和 `routing`。时间块包含 `title` 和 `timeZone`，示例见 [时间插件](./plugins/clock.md)。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) · [模块示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/hello-manifest.js)
 
 `routing` 是给平台内部用的**路由舞台**：左边一列 agent，中间 Magpie，右边一列它选中的模型，新的一次路由就有一只鸟飞过去再飞回来。字段为 `agents: [{ id, name }]`、`targets: [{ id, name, provider }]` 和 `hops: [{ id, seq?, agent, target, status, ms, at }]`；`hops` 里 `seq` 递增，浏览器据此判断哪几次是新的、该放鸟。可选 `totals: { requests, errors, rerouted }`。节点由数据源决定存活：还在活跃期里的才留在墙上，退场的会先淡出再消失。这块砖只画舞台，不显示文字说明（`title`、`source`、`totals` 仍会随数据传过去，留给以后用）。样式和其它磁贴共用一套：磁贴底色用 `tone`，字号用 `--tile-font-*`。左列的 agent 画成一个图标：平台按 agent 的 id（认不出再按显示名）查一张名字→图标的表，认不出来的给通用终端图标；图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型名同样由平台按厂商行缩短（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），完整型号留在悬停提示里。模型名过长按列宽缩字号而不省略。目前只有 `magpie-routing` 插件用它，见 [插件说明](https://github.com/yaotutu/metro-dashboard/blob/main/plugins/magpie-routing/README.md)。
 
@@ -203,7 +217,7 @@ App payload 和 Manifest 都可以在单块磁贴上添加可选的 `notificatio
 
 | 配置 | 作用 |
 | --- | --- |
-| `app` | 稳定的源 ID。单插件可省略，默认用插件名。插件组必须填写。HTTP 源建议显式填写，以便换 URL 后保留布局 |
+| `app` | 稳定的源 ID。单插件可省略，默认用插件名。多个同名插件实例需要各自的 `app` ID。HTTP 源建议显式填写，以便换 URL 后保留布局 |
 | `mode` | `page` 的来源按配置顺序组成墙的基底，`tile` 的来源随后追加。默认 `tile`。只保留一个来源即可显示单一来源的整墙，`"sources": []` 则显示空墙 |
 | `name`、`tone`、`size` | App payload 的显示名、色相和默认尺寸预设。页面标题由配置顶层 `title` 决定 |
 | `tiles` | 可选的磁贴清单。按数组顺序显示匹配到的磁贴，省略时显示全部，空数组隐藏该来源的全部磁贴 |
@@ -227,12 +241,13 @@ App payload 和 Manifest 都可以在单块磁贴上添加可选的 `notificatio
 在看板主机上运行下面两条命令，把 `nas` 换成配置里的源 ID。第二条会连同响应体显示 HTTP 状态。
 
 ```bash
-curl -fsS http://127.0.0.1:17342/api/sources
-curl -sSi http://127.0.0.1:17342/api/feed/nas
+DASHBOARD_URL=http://192.168.1.50:17342 # 换成看板主机的局域网地址
+curl -fsS "$DASHBOARD_URL/api/sources"
+curl -sSi "$DASHBOARD_URL/api/feed/nas"
 ```
 
 1. **源列表没有 ID**。检查 `sources` 是否是合法 JSON，是否只选了 `url`、`plugin` 中的一项，源 ID 是否重复。
-2. **快照 503、为空或 `degraded: true`**。检查看板主机能否访问 URL，或插件是否已经构建、凭证是否可用。`degraded: true` 表示有来源读取失败或仍无可用快照，返回内容可能含上次成功的数据。`fetchedAt` 是快照时间，分组来源使用可用插件快照中的最早时间。
+2. **快照 503、为空或 `degraded: true`**。检查看板主机能否访问 URL，或插件是否已经构建、凭证是否可用。`degraded: true` 表示有来源读取失败或仍无可用快照，返回内容可能含上次成功的数据。`fetchedAt` 是快照时间。
 3. **快照有数据，墙上没有磁贴**。核对 `tiles` 清单和源 ID，检查 `payload` 中 App payload 的 `template`/`data` 或 Manifest 的 `version`/`span`/`content`。字段或类型不合法的磁贴会被跳过。对于 `.js`、`.mjs` 源，检查 `/api/module/<id>` 和浏览器控制台。
 4. **读数或外观和预期不同**。先比原始 JSON 与快照的值和单位，再比页面。例如 `gauge` 的大号读数是剩余百分比，`stat` 的值按字符串展示。已打开的页面按数据周期刷新，服务端还会短期缓存同一份数据。尺寸或位置不符时，也检查当前屏幕方向和本地排列覆盖。
 5. **推送返回 404 / 401 / 400**。404 说明 `push-tiles.json` 里没有这个槽位或文件没被读到（检查 JSON 合法性和文件路径）。401 检查密钥环境变量是否注入了看板进程（`.env.local` 需要重启生效）。400 按响应里的说明核对模板名、色相、span 或数据契约。改完槽位文件后等一个轮询周期再刷墙。

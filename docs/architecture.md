@@ -26,7 +26,7 @@
 | 路由怎样找到源、插件怎样采集和缓存 | [配置解析](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/dashboard-config.ts)、[源分发与 HTTP 代理](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/source-feed.ts)、[插件快照](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/plugin-feed.ts) |
 | 收到数据后怎样选模板、刷新和渲染 | [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/templates.ts)、[客户端轮询](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/useManifests.ts)、[看板渲染](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/DashboardWall.tsx) |
 
-默认配置中的 `routing`、`quota`、`photos-example` 和 `push` 是浏览器看到的**源 ID**。`routing` 运行路由舞台插件，`quota` 在服务端组合 Magpie、Google 两个插件，`photos-example` 运行照片插件。插件按自己的 ID 缓存，客户端按源 ID 请求和保存磁贴。
+浏览器按源 ID 获取快照和保存布局。默认配置中，`routing` 运行路由插件，`quota` 是一条 Google 额度来源，其他额度各有自己的源 ID。时间、天气、GitHub 和照片也各自占一条来源。
 
 ## 磁砖的分层
 
@@ -59,13 +59,13 @@
 ## 配置与协议
 
 - 每条 `sources` 选一个 `plugin` 或一个 `url`。`page` 源按配置顺序构成底层，`tile` 源追加到后面。配置按文件修改时间重读，坏配置沿用上一份有效配置，首次没有可用配置时显示空墙。
-- `app` 是稳定的源 ID。分组必须指定 `app`，组内磁贴 ID 应唯一。默认的 Magpie 和 Google 同属 `quota`，以保留已保存的布局键；路由舞台单独占 `routing`。组内可用插件的 `tilePriority` 指定优先级，相同优先级保持配置及输出顺序。
+- `app` 是稳定的源 ID。单个插件实例可省略，默认使用插件 ID。同一插件配置多次时，为额外的实例指定不同的 `app`。URL 源也建议显式设置 `app`，以便将来换 URL 时保留布局。
 - App payload 由模板目录补齐布局和动效。`name`、`tone`、`size` 可覆盖模板策略。高级 Manifest 可直接声明 `span`、`sizeOptions` 和内容块。客户端对已解析磁贴加源 ID 前缀，按 `dashboard.start.layout.v1` 保存顺序和尺寸。字段定义见 [协议](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) 和 [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/templates.ts)。
 - URL 源保持兼容。HTTP 请求由看板发起，`127.0.0.1` 指向运行看板的机器。JS 源只用于受信任、自包含的模块，转发后在浏览器执行。源列表只公开可展示的 ID、格式和展示策略。
 
 ## 快照与故障处理
 
-插件在 API 请求到来时采集。每个插件独立缓存成功快照，默认 30 秒。同一时间到达的多个请求共享一次采集。`collect` 接收取消信号，默认时限 10 秒。API 最多等插件 3 秒，较慢的采集可继续后台完成。失败时服务保留该插件上次成功的快照，其余插件可继续返回新数据。配置组尚有可用数据时返回 `degraded` 标记和可展示的磁贴，无可用快照时返回 503。服务端只记录失败的插件 ID，响应中只包含协议字段。
+插件在 API 请求到来时采集。每个插件独立缓存成功快照，默认 30 秒。同一时间到达的多个请求共享一次采集。`collectTile` 接收取消信号，默认时限 10 秒。API 最多等插件 3 秒，较慢的采集可继续后台完成。失败时服务保留该插件上次成功的快照，其余插件可继续返回新数据。同一来源仍有可用快照时返回 `degraded` 标记和可展示的磁贴，无可用快照时返回 503。服务端只记录失败的插件 ID，响应中只包含协议字段。
 
 URL 源使用 5 秒缓存和 10 秒超时，失败时也可返回上次成功的 JSON。浏览器按源轮询，隐藏时暂停，重新可见时先刷新源列表。数据一致时跳过更新，部分变化时按 ID 复用其余磁贴。
 

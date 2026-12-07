@@ -4,9 +4,7 @@
 
 ## 快速开始
 
-1. 在仓库根目录运行 `pnpm install`。
-2. 第一次使用建议从[演示模式](./getting-started.md#演示模式)开始，它不需要上游凭证。启动后打开 `http://localhost:17342`。
-3. 准备接自己的数据时，编辑根目录的 `dashboard.config.json`，再按[数据接入指南](./data-sources.md)切回自己的配置。
+[快速开始](./getting-started.md)从安装和模拟数据演示开始，再用一份完整 JSON 配置启用时钟、GitHub Stars 和本地示例数据。
 
 ## 使用指南
 
@@ -31,5 +29,6 @@
 
 ## 插件目录
 
+- [时间](./plugins/clock.md)、[天气](./plugins/weather.md)
 - [GitHub Stars](./plugins/github.md)、[Magpie 额度与用量](./plugins/magpie.md)、[Google 额度](./plugins/google.md)、[Magpie 实时路由](./plugins/magpie-routing.md)
 - [照片](./plugins/photos.md)、[HTTP 推送](./plugins/push.md)、[演示数据](./plugins/showcase.md)
