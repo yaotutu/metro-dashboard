@@ -22,6 +22,16 @@ DASHBOARD_CONFIG=examples/showcase/dashboard.json pnpm start
 
 用同一局域网的浏览器打开主机局域网 IP 的 `17342` 端口。演示墙使用模拟数据，无需凭证。[配置自己的看板](./docs/getting-started.md#配置自己的看板) · [插件目录](./docs/index.md#插件目录) · [数据接入](./docs/data-sources.md)
 
+## 让 Agent 接入数据
+
+把下面一行复制给能访问代码工作区的 Agent，替换两处括号内容。数据来源可以是 API 文档、JSON 地址或本地数据文件。
+
+```text
+请使用 Metro Dashboard 的 metro-tiles 技能，把【数据来源】的【要展示的读数】接到看板。如果工作区没有仓库，先获取 https://github.com/yaotutu/metro-dashboard.git，然后从仓库根目录读取 .claude/skills/metro-tiles/SKILL.md 并使用同目录的脚本。使用系统已有磁贴，只修改插件和接入配置，最后验证数据接口和页面。
+```
+
+技能及脚本与仓库一起维护。[查看 metro-tiles 技能](./.claude/skills/metro-tiles/SKILL.md)
+
 ## 磁贴能做什么
 
 - **看见请求走哪条路。** 实时路由砖用一只飞鸟串起发出请求的 Agent、Magpie 和选中的模型。新请求来了，路径会动起来。

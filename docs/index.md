@@ -19,6 +19,16 @@
 
 目前来源和默认布局在 `dashboard.config.json` 中配置；主动推送的槽位另外登记在 `push-tiles.json`。密钥放在服务端环境变量中，不写进可分享的 JSON。推送接口也支持覆盖槽位的展示默认值；如果只想更新读数，推送方只传 `data`。
 
+## 用 Agent 接入数据
+
+复制下面一行给能访问代码工作区的 Agent，替换数据来源和读数。例如，数据来源填「NAS 的 API 文档」，读数填「CPU 温度和磁盘剩余比例」。
+
+```text
+请使用 Metro Dashboard 的 metro-tiles 技能，把【数据来源】的【要展示的读数】接到看板。如果工作区没有仓库，先获取 https://github.com/yaotutu/metro-dashboard.git，然后从仓库根目录读取 .claude/skills/metro-tiles/SKILL.md 并使用同目录的脚本。使用系统已有磁贴，只修改插件和接入配置，最后验证数据接口和页面。
+```
+
+已有仓库时，Agent 直接使用工作区内的技能。需要认证时，把凭证配置到看板进程环境或 `.env.local`，给 Agent 提供变量名即可。 [查看技能入口](https://github.com/yaotutu/metro-dashboard/blob/main/.claude/skills/metro-tiles/SKILL.md)
+
 ## 开发者指南
 
 - [编写采集插件](./data-sources.md#路线-b写一个服务端插件)：认证、采集、格式转换和更新通知。

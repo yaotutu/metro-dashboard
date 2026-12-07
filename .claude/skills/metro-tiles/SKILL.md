@@ -1,103 +1,69 @@
 ---
 name: metro-tiles
-description: 把业务数据接到 Metro 仪表盘（Windows Phone 磁贴墙）：瓷砖模板目录、动画、数据契约、payload 写法与注册方法。当需要为仪表盘编写/选择数据源卡片、写 tile payload、或回答"这个数据该用什么瓷砖展示"时使用。
+description: 将业务 API、本地数据或现成数据源接入 Metro Dashboard 的系统磁贴。用于启用、编写、修改和验证采集插件，也用于选择现有模板或接入 JSON、HTTP 推送。
 ---
 
-# Metro 仪表盘瓷砖接入指南
+# Metro Dashboard 数据接入
 
-仪表盘是一个 Windows Phone 开始屏幕风格的"播放器"（本项目 `metro-dashboard`，默认
-`http://<主机>:17342`）。**业务方不需要懂任何前端**：只声明"我要哪种瓷砖 + 我的数据"，
-平台负责一切视觉（尺寸、色相、布局、动画）。本文件是完整的能力目录。
+把用户想看的业务数据接到一块或多块现有磁贴上。先在仓库根目录阅读 [AGENTS.md](../../../AGENTS.md)，确认当前部署使用的配置文件和运行方式。
 
-## 两种接入形态
+## 插件与展示的边界
 
-| 形态 | 谁用 | 说明 |
-| --- | --- | --- |
-| **App payload（推荐）** | 外部业务方 | 选模板 + 给数据，平台补全视觉。本文件主讲这个 |
-| 完整 manifest（高级） | 平台内部 | 直接描述磁贴全部字段（`src/lib/protocol/manifest.ts`），需要精细控制时用 |
+- **用户维护插件和启用配置。** 将上游请求、认证、字段转换及插件参数留在 `plugins/<id>/`。在当前启用的看板配置中登记来源、展示顺序、色相和默认尺寸。凭证通过进程环境或根目录 `.env.local` 注入。
+- **系统维护展示。** 在接入任务中保持 `src/components/`、`src/app/`、`src/lib/protocol/` 和系统源分发逻辑不变。插件交付现有契约允许的数据，系统决定磁贴外壳、渲染、布局与交互。模板无法完整表达需求时，先用现有模板交付最有价值的读数，说明剩余需求需要项目维护者评估。
+- **一条插件声明对应一块磁贴。** 需要多块时，分别注册稳定的 `app` ID。同一个插件可用不同 `config` 生成多块磁贴。保留已有 ID，避免丢失用户保存的排列。
 
-manifest 的 `content.block` 除了模板对应的几种，还有平台专用的 `routing`（路由舞台：agent → 中枢 → 模型）。
-它由 `plugins/magpie-routing` 使用，业务方不需要自己拼。
-左列的 agent 由平台按名字查表画成图标（表在 `src/components/panels/agentGlyphs.ts`），业务方只管给 `id` 和 `name`。
+## 选择接入方式
 
-## App payload 长什么样
+| 用户提供的来源 | 接入方式 |
+| --- | --- |
+| 已有插件能提供所需读数 | 按 [插件目录](../../../docs/index.md#插件目录) 启用或调整；先检查已有参数 |
+| 原始业务 API、本地业务数据、需要认证或转换 | 写或修改采集插件，参考 [插件开发示例](./references/collection-plugin.md) |
+| 已有符合看板协议的 JSON 接口 | 登记 `url`，见 [HTTP JSON 接入](../../../docs/data-sources.md#路线-a接一个-http-json-源) |
+| CI、脚本或设备主动上报 | 登记槽位和 `push` 插件实例，见 [推送接入](../../../docs/data-sources.md#路线-c推送磁砖外部主动写入) |
 
-采集插件的 `collect()` 或已登记的 HTTP JSON 源返回：
+先确定主读数、单位、数据来源、刷新要求与无数据时的含义。读真实接口文档或用户提供的脱敏响应后再做字段映射。缺少真实上游时，可以用明确标记的示例走通流程，并交代实际接入缺少的参数或凭证。
 
-```json
-{
-  "refreshMs": 30000,
-  "tiles": [
-    { "id": "storage", "template": "gauge", "title": "NAS 存储",
-      "data": { "balance": "18.2 TB 可用",
-                "items": [{ "id": "pool", "label": "存储池", "value": 0.62, "lowAt": 0.2 }] } },
-    { "id": "temp", "template": "stat", "title": "CPU 温度",
-      "data": { "value": "52°C", "label": "实时",
-                "flip": { "value": "78°C", "label": "今日峰值" } } }
-  ]
-}
+## 选择系统模板
+
+| 模板 | 适用数据 |
+| --- | --- |
+| `stat` 大数值卡 | 一个主读数，例如温度或在线设备数；第二个读数可以翻面显示 |
+| `gauge` 量表卡 | 一个或多个余量比例，例如剩余空间或额度，值在 0 到 1 之间 |
+| `chart` 趋势卡 | 按时间排序的数值序列，点开可查明细 |
+| `note` 消息卡 | 状态文字、公告、今日议程 |
+| `photo` 照片卡 | 单图或照片集，资源使用看板的 `/photos/` 路径 |
+| `stats` 数值组卡 | 多个并列读数，仅用于 URL 的 App payload；单磁贴插件使用多个 `stat` 实例或一个可表达业务含义的 `gauge` |
+
+字段和完整示例见 [磁贴数据格式](../../../docs/data-sources.md#怎么写磁贴数据)。时钟和 Magpie 路由是系统已实现的专用视图，按各自的插件说明使用。
+
+## 开发和注册插件
+
+从仓库根目录运行 [接入脚本](./scripts/metro-tiles.mjs)。新插件先用 `init` 生成骨架和文档。已有插件直接修改其采集逻辑。
+
+```sh
+node .claude/skills/metro-tiles/scripts/metro-tiles.mjs init nas-cpu stat
 ```
 
-优先提供 JSON。可信、自包含的 JS 模块也可声明 `export default { tiles: () => [...] }`，用于浏览器中的数据计算。业务数据由服务端提供。示例见 `public/examples/nas-app.json`（JSON）和 `public/examples/hello-manifest.js`（完整 Manifest）。
+选择 `stat`、`gauge`、`chart`、`note` 或 `photo`。脚本拒绝覆盖现有插件或文档，并输出可复制的来源配置。骨架带有清楚标记的示例读数，接入真实数据后更新 `metadata` 和文档。
 
-**规则**：`tiles[].id` 在本应用内稳定不变（布局持久化靠它）；`refreshMs` 限 5s..1h；
-磁贴数据必须可序列化为 JSON，无效磁贴会被丢弃。播放器服务端读取登记的 URL，业务服务只需对播放器提供 HTTP 接口。
+1. 在 `plugins/<id>/index.ts` 默认导出 `defineCollectionPlugin(...)`。目录 ID 和 `metadata.id` 一致。查 [插件契约](../../../src/lib/protocol/collection-plugin.ts) 和相近插件，沿用当前代码里的接口。
+2. 实现 `collectTile({ signal, config, previous })`。普通模板返回 `{ template, title?, data }`。需要声明刷新周期或通知时，返回 `{ content, refreshMs?, notification? }`，其中 `content` 使用系统已定义的单磁贴内容块。另按当前契约实现 `collect`，复用同一采集逻辑。
+3. 在 `metadata.config` 声明参数，配置值使用非空字符串。请求向上游传递 `signal`，校验响应的类型、单位和业务范围。上游故障时抛出错误，让服务保留上次成功的快照。可用 `cacheMs` 控制服务器缓存，使用内容分支的 `refreshMs` 控制浏览器刷新。通知使用稳定的事件 ID。
+4. 在当前配置的 `sources` 添加 `{ plugin, app?, size?, tone?, mode?, config? }`。默认用仓库根目录的 `dashboard.config.json`，部署指定 `DASHBOARD_CONFIG` 时以该文件为准。生成注册表由构建命令处理。共享插件的参数说明和启用示例写到 `docs/plugins/<id>.md`，文档站用它生成插件导航。
 
-## 瓷砖模板目录（6 种）
+## 验收与交付
 
-| template | 名称 | 适用业务 | 动画 | 默认尺寸（列 × 行） | data 契约 |
-| --- | --- | --- | --- | --- | --- |
-| `gauge` | 量表卡 | 多项比例/余量（0..1）：额度窗口、存储分区、电池、配额 | Flip 翻面；`resetsAt` 自动翻背面倒计时；跌破 `lowAt` 角标+通知 | 至多两项为 2×2，更多为 4×2 | `{ items?: [{ id?, label, value(0..1), lowAt?, resetsAt? }], balance? }` |
-| `stat` | 大数值卡 | 一个关键数字：今日调用、在线设备、温度、开销 | Flip 翻面（`flip` 两面轮播） | 2×2 | `{ value, unit?, label?, flip?: { value, label? } }` |
-| `stats` | 数值组卡 | 几个并列小数字：费用、tokens、CPU/内存/网络 | Iconic 静态小砖组 | 2×2 | `{ items: [{ title, value, unit? }] }` |
-| `chart` | 趋势卡 | 时间序列：每日调用量、温度曲线、销售额 | 小砖显示最新值；中砖及以上轮播最新值/峰值；可展开图表和数据表 | 6×2（竖屏显示 4×2） | `{ points: [{ id?, label, value }], unit?, valueLabel? }` |
-| `note` | 消息卡 | 一段文字：公告、值班、状态说明 | 静态 | 2×2 | `{ text }` |
-| `photo` | 照片卡 | 一张图片或有序照片集 | 单图和 1×1 静态，多格照片砖可轮播 | 2×2 | `{ images: [{ src, alt? }], cover?: { src, alt? } }` |
+从仓库根目录执行以下命令。将示例地址和来源 ID 换成实际值。
 
-这六种模板共用尺寸菜单。列数和行数为 1 到 4 的组合均可选择。横屏另有 6×2 和 6×4，竖屏另有 2×6 和 4×6。菜单按当前方向显示实际尺寸。完整 Manifest 可通过 `sizeOptions` 声明自己的可选规格。
-
-`gauge` 按 `items` 顺序展示，优先显示前面的项目。播放器会根据尺寸限制可见读数和次要字段，不需要为每个尺寸准备一份数据。只读到余额时可省略 `items`；两者都无有效数据时不生成磁贴。
-
-`stat` 和 `note` 各用一份数据。单行或单列的数值砖突出读数和标题，翻面时可用次要读数的标签标明含义。1×1 便签显示标题，空间增加后才展示正文和来源；内容过长由播放器截断。
-
-`stats` 按 `items` 顺序填满可用网格，一项占一格。`chart` 使用同一组 `points` 生成最新值、区间峰值和图表，宽砖显示缩略图，任意尺寸可展开查看完整图表和数据表。
-
-`photo` 最多播放九张图片。`src` 使用播放器 `/photos/` 下的 JPG、PNG、WebP 或 AVIF 文件路径，可用查询参数标记图片版本。`cover` 是可选的小砖封面，缺省时用列表第一张。示例见 `public/examples/photo-app.json`。
-
-可选 `icon`（tile 级）：`activity calendar cost download upload layers gauge wallet bird
-sparkles alert info settings`。色相（平台注册时定，业务方不用管）：`accent emerald violet
-petrol crimson orange magenta`（七种，已做色觉可分性校验）。
-
-动画对照 Windows Phone 三模板：Flip 翻面（gauge/stat）、Cycle 照片轮播（photo）、Iconic 静态小砖（stats）。趋势砖上下轮换最新值和峰值。全部尊重系统「减少动态」设置。
-
-任何模板可在磁贴记录上提供 `notification: { id, kind, title, text? }`，与 `data` 同级。固定同一次事件的 `id`。`info` 用于普通更新，`warning` 和 `critical` 用于异常，`recovered` 用于已确认恢复。需要持续显示的状态写入磁贴自己的 `data`。
-
-## 注册（平台侧登记，身份由平台发）
-
-新采集逻辑写在 `plugins/nas/index.ts`，默认导出 `CollectionPlugin`，由 `collect({ signal })` 返回 payload。再在仓库根 `dashboard.config.json` 的 `sources` 加一条。完整步骤和可运行示例见 [看板使用与数据接入](../../../docs/data-sources.md)。
-
-```json
-{ "plugin": "nas", "name": "NAS 服务器", "mode": "tile", "tone": "petrol", "size": "wide" }
+```sh
+node .claude/skills/metro-tiles/scripts/metro-tiles.mjs check-scope
+node .claude/skills/metro-tiles/scripts/metro-tiles.mjs verify-feed http://192.168.1.50:17342 nas-cpu
 ```
 
-已有 HTTP 业务源可用 `url` 替换 `plugin`，例如 `"url": "http://192.168.1.20:8080/tiles.json"`。
+`check-scope` 检查暂存、未暂存及未跟踪的系统源码变动。缺省以 `HEAD` 为基线，验收已提交的分支时传入分支起点。遇到工作区原有改动时，核对其归属并保留用户的文件。`verify-feed` 检查来源注册、快照降级状态和磁贴数量。插件采集失败时，接口仍可能返回 HTTP 200 和兜底便签，脚本会根据 `degraded` 报错。
 
-- `app`：稳定源 ID。单插件省略时采用其目录名，分组 `plugins` 必须填写；
-- `mode`：`tile` 挂砖追加（默认）/ `page` 承包整面墙；
-- `name`：显示名（卡片标题/落款的兜底）；
-- `tone` / `size`：该应用的固定色相与默认尺寸预设。单块磁贴可用配置的 `tiles[].span` 指定具体行列。
-
-配置按文件修改时间热加载，打开的页面每 60 秒检查一次。试接数据源时，可用 `DASHBOARD_CONFIG` 选择独立的配置文件。
-
-## 决策建议（Agent 选砖速查）
-
-- 数据是**一个数字** → `stat`（有第二个重要值就给 `flip`）；
-- 数据是**几个 0..1 的比例** → `gauge`（有余量底线给 `lowAt`，有重置时间给 `resetsAt`）;
-- 数据是**几个并列小数字**（≤4 个） → `stats`；
-- 数据是**按时间的序列**（≥5 个点） → `chart`；
-- 数据是**一段话** → `note`；
-- 数据是**一张图或一组照片** → `photo`；
-- 混合就多块砖并列——一个应用可以返回任意多块（上限 60）。
-
-权威目录以代码为准：`src/lib/protocol/templates.ts`（`tileTemplateCatalog`），有单测
-保证与本文件同步。
+- 开发或修改插件后运行 `pnpm verify`。文档有改动时运行 `pnpm docs:build`。
+- 检查实际读数、单位和缺失数据的表现。先验证同源快照，再检查它与原始业务数据是否一致。
+- 在浏览器中打开同一看板，确认磁贴实际显示。涉及 FreeKiosk 时遵循仓库运行规则和当前设备状态。
+- 交付时说明启用了哪个插件、从哪里取数、用了哪个系统模板、用户如何改参数，以及实际验证了哪些环节。未获得的凭证、未连接的上游和仅用于验证的模拟数据分别标明。

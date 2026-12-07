@@ -36,6 +36,16 @@ To set up your own wall, copy this into `dashboard.local.json` in the repository
 
 Stop the demo with Ctrl+C and run `DASHBOARD_CONFIG=dashboard.local.json pnpm start`. Open the same page to see the clock and sample NAS readings. Add plugins or JSON feeds under `sources`, and put any credentials in the server environment or `.env.local`. [Setup guide](./docs/getting-started.md) · [Plugin catalog](./docs/index.md#插件目录) · [Data integration](./docs/data-sources.md) (Chinese)
 
+## Connect data with an agent
+
+Copy this line to a coding agent with workspace access. Replace the two placeholders. The source can be an API reference, a JSON URL, or a local data file.
+
+```text
+Use the Metro Dashboard metro-tiles skill to show [readings] from [data source]. If the repository is missing from the workspace, fetch https://github.com/yaotutu/metro-dashboard.git, then read .claude/skills/metro-tiles/SKILL.md from the repository root and use its bundled script. Reuse the built-in tiles, limit integration changes to the plugin and its configuration, and verify the feed and rendered dashboard.
+```
+
+The skill and its script ship with the repository. [Read the metro-tiles skill](./.claude/skills/metro-tiles/SKILL.md)
+
 ## What the tiles can do
 
 - **Follow a request.** The routing tile animates a bird along the path from an agent through Magpie to the selected model.
