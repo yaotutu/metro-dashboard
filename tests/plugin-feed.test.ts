@@ -142,9 +142,10 @@ test('configured plugin subscriptions and snapshots are isolated by source', asy
 test('single-tile declarations never delegate tile identity, geometry or count to collectors', async (t) => {
   const id = 'single-tile-boundary-test';
   pluginLoaders.set(id, async () => ({ default: {
+    metadata: { id, supportedSizes: [{ columns: 4, rows: 2 }], config: { bad: { description: 'simulate failure' } } },
     async collect() { throw new Error('wall collector must not run'); },
     async collectTile({ config }) {
-      if (config?.bad) {
+      if (config?.bad === 'yes') {
         // @ts-expect-error Multi-tile payloads do not implement the content contract.
         const invalid: NonNullable<CollectionPlugin['collectTile']> = async () => ({ tiles: [{ id: 'intruder' }] });
         return invalid({ signal: new AbortController().signal });
@@ -154,7 +155,7 @@ test('single-tile declarations never delegate tile identity, geometry or count t
   } }));
   t.after(() => { pluginLoaders.delete(id); });
   for (const bad of [false, true]) {
-    const snapshot = await getPluginSnapshot([id], { size: 'wide' }, { bad }, 'declared-tile', true);
+    const snapshot = await getPluginSnapshot([id], { size: 'wide' }, { bad: bad ? 'yes' : 'no' }, 'declared-tile', true);
     assert.ok(snapshot);
     assert.equal(snapshot.degraded, bad);
     assert.deepEqual(snapshot.payload.tiles.map(({ id, span }) => ({ id, span })), [
@@ -162,4 +163,32 @@ test('single-tile declarations never delegate tile identity, geometry or count t
     ]);
     assert.equal(snapshot.payload.tiles[0].content.block, bad ? 'text' : 'meters');
   }
+});
+
+test('declared sizes survive the feed while a requested unsupported size remains selected', async (t) => {
+  const id = 'size-contract-test';
+  const supportedSizes = [{ columns: 2, rows: 2 }, { columns: 6, rows: 2 }] as const;
+  const plugin: CollectionPlugin & { metadata: { supportedSizes: typeof supportedSizes } } = {
+    metadata: { supportedSizes },
+    async collect() { return note('unused', 'reading'); },
+    async collectTile() { return { template: 'note', data: { text: 'reading' } }; },
+  };
+  pluginLoaders.set(id, async () => ({ default: plugin }));
+  t.after(() => pluginLoaders.delete(id));
+  const { parseManifest } = await import('../src/lib/protocol/manifest');
+  const { applyLayout } = await import('../src/components/metro/layout');
+  const { supportsTileSize, tileDimensionsFor } = await import('../src/components/metro/tile-sizing');
+
+  const snapshot = await getPluginSnapshot([id], { size: 'small' }, undefined, id, true);
+  assert.equal(snapshot?.degraded, false);
+  const tile = parseManifest(snapshot?.payload)?.tiles[0];
+  assert.ok(tile);
+  assert.deepEqual(tile.supportedSizes, supportedSizes);
+  assert.deepEqual(tile.sizeOptions?.map(option => option.span), [supportedSizes[0], supportedSizes[1], { columns: 4, rows: 4 }, { columns: 12, rows: 4 }]);
+  assert.equal(supportsTileSize(tile.supportedSizes, tile.span), false);
+  const [saved] = applyLayout([tile], { order: [], spans: { [tile.id]: { columns: 6, rows: 2 } } });
+  assert.equal(supportsTileSize(saved.supportedSizes, tileDimensionsFor(saved.span, 'portrait')), false);
+  assert.equal(supportsTileSize(saved.supportedSizes, tileDimensionsFor(saved.span, 'landscape')), true);
+  const [unsupported] = applyLayout([tile], { order: [], spans: { [tile.id]: { columns: 1, rows: 2 } } });
+  assert.deepEqual(unsupported.span, { columns: 1, rows: 2 });
 });

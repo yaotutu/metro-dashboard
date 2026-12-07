@@ -5,13 +5,14 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { EditAppBar } from './EditAppBar';
 import { StartBackdrop } from './StartBackdrop';
 import { TileEditContext } from './TileEditContext';
+import { tileDimensionsFor } from './tile-sizing';
 import { TileGrid } from './TileGrid';
 import { resolveTilePlacements } from './layout';
 import { noTilePlacements, useMetroLayout } from './useMetroLayout';
 import { useStartEntrance } from './useStartEntrance';
 import { useTileProfile } from './useTileDimensions';
 import { layoutMotionId, useTileReorder } from './useTileReorder';
-import type { MetroEntry } from './types';
+import { isSameSpan, type MetroEntry } from './types';
 
 /**
  * The Start screen: parallax backdrop, tile wall with entrance cascade, rearrange
@@ -184,7 +185,8 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
         ) : empty}
         {editingEntry && (
           <EditAppBar
-            options={editingEntry.sizeOptions ?? []}
+            options={editingEntry.sizeOptions?.filter(option =>
+              !editingEntry.supportedSizes || isSameSpan(option.span, tileDimensionsFor(option.span, profile))) ?? []}
             activeSpan={editingEntry.span}
             pickerOpen={pickerOpen}
             onTogglePicker={() => setPickerOpen((open) => !open)}

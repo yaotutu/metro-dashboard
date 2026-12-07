@@ -1,5 +1,7 @@
 # GitHub Stars
 
+支持的基准版式（列 × 行）：`2×2`、`4×2`。
+
 Add this entry to `sources` in `dashboard.config.json`:
 
 ```json

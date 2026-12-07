@@ -5,6 +5,7 @@ import type { AppPayload } from '../../src/lib/protocol/templates';
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 1, rows: 1 }, { columns: 2, rows: 2 }, { columns: 4, rows: 2 }, { columns: 2, rows: 4 }],
     id: 'photos', title: 'Photos', description: 'Show the bundled example photo collection.', kind: 'builtin',
   },
   cacheMs: 5_000,

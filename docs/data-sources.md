@@ -77,7 +77,7 @@ async function collectTile() {
 }
 
 export default defineCollectionPlugin({
-  metadata: { id: 'nas', title: 'NAS', description: 'Show NAS storage.', kind: 'integration' },
+  metadata: { id: 'nas', title: 'NAS', description: 'Show NAS storage.', kind: 'integration', supportedSizes: [{ columns: 2, rows: 2 }] },
   collectTile,
   async collect() {
     return { tiles: [{ id: 'storage', ...await collectTile() }] };

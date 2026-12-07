@@ -1,10 +1,11 @@
+import { scaledSizeOptions } from '../../components/metro/tile-sizing';
 import { tileSizes } from '../../components/metro/types';
 import {
-  DEFAULT_REFRESH_MS, MANIFEST_VERSION, MAX_TILES, MIN_REFRESH_MS, parseManifest,
+  DEFAULT_REFRESH_MS, MANIFEST_VERSION, MAX_TILES, MIN_REFRESH_MS, parseManifest, parseSupportedSizes,
   type FeedSnapshot, type MetroManifest, type TileSpec,
 } from '../protocol/manifest';
 import { validatePluginConfig, type CollectionPlugin, type RegisteredCollectionPlugin } from '../protocol/collection-plugin';
-import { appPayloadToManifest, templateSizeOptions, type AppPayload, type AppPolicy } from '../protocol/templates';
+import { appPayloadToManifest, type AppPayload, type AppPolicy } from '../protocol/templates';
 import { pluginLoaders } from './plugins.generated';
 
 const DEFAULT_CACHE_MS = 30_000;
@@ -18,6 +19,7 @@ type PluginSnapshot = {
   priorities: ReadonlyMap<string, number>;
 };
 type Entry = {
+  supportedSizes?: TileSpec['supportedSizes'];
   snapshot: PluginSnapshot | null;
   degraded: boolean;
   expiresAt: number;
@@ -46,7 +48,12 @@ async function openPluginChannel(pluginId: string, key: string, config?: PluginC
   try {
     const { default: plugin } = await load();
     if (!plugin.subscribe) return;
-    if ('metadata' in plugin) validatePluginConfig((plugin as RegisteredCollectionPlugin).metadata, config);
+    const metadata = 'metadata' in plugin ? (plugin as RegisteredCollectionPlugin).metadata : undefined;
+    if (singleTile) {
+      const sizes = parseSupportedSizes(metadata?.supportedSizes);
+      if (!sizes) throw new Error('invalid or missing plugin supportedSizes');
+    }
+    if (metadata) validatePluginConfig(metadata, config);
     const unsubscribe = plugin.subscribe(() => {
       // The upstream pushed: re-read, then tell the viewers.
       void refreshPlugin(pluginId, config, instanceId, singleTile).then(() => notifyPlugin(key));
@@ -130,7 +137,13 @@ async function refresh(id: string, entry: Entry, load: () => Promise<{ default: 
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const { default: plugin } = await load();
-    if ('metadata' in plugin) validatePluginConfig((plugin as RegisteredCollectionPlugin).metadata, config);
+    const metadata = 'metadata' in plugin ? (plugin as RegisteredCollectionPlugin).metadata : undefined;
+    if (singleTile) {
+      const sizes = parseSupportedSizes(metadata?.supportedSizes);
+      if (!sizes) throw new Error('invalid or missing plugin supportedSizes');
+      entry.supportedSizes = sizes;
+    }
+    if (metadata) validatePluginConfig(metadata, config);
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
@@ -187,6 +200,13 @@ async function waitForRefreshes(reads: readonly (Entry | undefined)[]) {
   }
 }
 
+function sizePolicy(supportedSizes: TileSpec['supportedSizes']) {
+  return {
+    ...(supportedSizes ? { supportedSizes } : {}),
+    sizeOptions: supportedSizes ? scaledSizeOptions(supportedSizes) : [],
+  };
+}
+
 /** A group shares a wall ID while its members keep independent snapshots. */
 export async function getPluginSnapshot(ids: readonly string[], policy: AppPolicy, config?: PluginConfig, instanceId?: string, singleTile = false): Promise<FeedSnapshot<MetroManifest> | null> {
   if (singleTile && ids.length !== 1) throw new Error('a single tile requires exactly one plugin');
@@ -200,19 +220,23 @@ export async function getPluginSnapshot(ids: readonly string[], policy: AppPolic
   const applyPolicy = Boolean(policy.name || policy.tone || policy.size);
   for (const entry of reads) {
     const snapshot = entry?.snapshot;
-    if (!snapshot) continue;
+    if (!entry || !snapshot) continue;
     const { manifest, appPayload, priorities } = snapshot;
     const selected = appPayload && applyPolicy ? appPayloadToManifest(appPayload, policy) ?? manifest : manifest;
     if (!fetchedAt || snapshot.fetchedAt < fetchedAt) fetchedAt = snapshot.fetchedAt;
     refreshMs = Math.min(refreshMs, selected.refreshMs ?? DEFAULT_REFRESH_MS);
     for (const tile of selected.tiles) {
       const span = singleTile ? tileSizes[policy.size ?? 'square'] : tile.span;
-      ordered.push({ tile: singleTile ? { ...tile, span, sizeOptions: templateSizeOptions(span), ...(policy.tone ? { tone: policy.tone } : {}) } : tile, priority: priorities.get(tile.id) ?? 0 });
+      ordered.push({
+        tile: singleTile ? { ...tile, span, ...sizePolicy(entry.supportedSizes), ...(policy.tone ? { tone: policy.tone } : {}) } : tile,
+        priority: priorities.get(tile.id) ?? 0,
+      });
     }
   }
   if (!fetchedAt && singleTile) {
-    const fallback = appPayloadToManifest({ tiles: [{ id: 'tile', template: 'note', data: { text: '磁贴内容暂不可用' } }] }, policy);
-    return { fetchedAt: new Date().toISOString(), degraded: true, payload: { ...fallback!, refreshMs: MIN_REFRESH_MS } };
+    const fallback = appPayloadToManifest({ tiles: [{ id: 'tile', template: 'note', data: { text: '磁贴内容暂不可用' } }] }, policy)!;
+    const tiles = fallback.tiles.map(tile => ({ ...tile, ...sizePolicy(reads[0]?.supportedSizes) }));
+    return { fetchedAt: new Date().toISOString(), degraded: true, payload: { ...fallback, tiles, refreshMs: MIN_REFRESH_MS } };
   }
   if (!fetchedAt) return null;
 

@@ -88,6 +88,7 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'magpie', title: 'Magpie Quotas', description: 'Read account quotas from a Magpie gateway.', kind: 'integration', config: { modelId: { description: 'Exact model ID from the Magpie model catalog.' }, accountId: { description: 'Unique ID from the Magpie account list.' } }, environment: ['MAGPIE_URL'],
   },
   async collectTile({ signal, config }) {

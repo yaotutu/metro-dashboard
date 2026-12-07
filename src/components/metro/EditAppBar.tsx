@@ -3,7 +3,7 @@
 import { Check, Expand, RotateCcw } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { sizeChoicesFor } from './tile-sizing';
-import type { MetroSizeOption, TileSpan } from './types';
+import { isSameSpan, type MetroSizeOption, type TileSpan } from './types';
 import { useTileProfile } from './useTileDimensions';
 
 /** The WP8.1 app bar that slides up while rearranging: resize picker, reset, done. */
@@ -18,7 +18,7 @@ export function EditAppBar({ options, activeSpan, pickerOpen, onTogglePicker, on
   onReset(): void;
   onDone(): void;
 }) {
-  const resizable = options.length > 1;
+  const resizable = options.some(option => !activeSpan || !isSameSpan(option.span, activeSpan));
   const profile = useTileProfile(pickerOpen && resizable);
   const choices = pickerOpen ? sizeChoicesFor(options, activeSpan, profile) : [];
   return (

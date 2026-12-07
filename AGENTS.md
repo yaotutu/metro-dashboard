@@ -18,6 +18,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## 数据接入与改动边界
 
+- 插件必须在 `metadata.supportedSizes` 声明非空、无重复的基准版式，并在 `docs/plugins/<id>.md` 说明。未通过插件尺寸测试的变更不得提交。使用 `git config core.hooksPath .githooks` 启用仓库提交检查。
+
 - 接入数据、开发或修改插件时使用 [metro-tiles](./.claude/skills/metro-tiles/SKILL.md)，配置字段见 [数据接入指南](./docs/data-sources.md)。常规数据接入的改动集中在插件和启用配置，磁贴视图、外壳与展示协议由系统维护。
 - 在 `dashboard.config.json` 登记 `url` 接入已有的磁贴 JSON。需要取业务原始数据时，在 `plugins/<id>/index.ts` 默认用 `defineCollectionPlugin` 注册并实现 `collectTile`；每条 `plugin` 声明只占一块磁贴，插件不能控制外壳或数量。把认证、上游请求和字段转换留在插件目录。凭证放进程环境或根目录 `.env.local`，浏览器只调用看板同源接口。
 - 外部系统主动推送时，在仓库根 `push-tiles.json` 定义槽位（`id` + `token`/`tokenEnv` + 可选默认样式），推送方用 `POST /api/push/<id>` 覆写该槽位磁贴，作用域仅限该 ID。推送状态存 `push-state.json`（已 gitignore），由 `plugins/push` 出数。

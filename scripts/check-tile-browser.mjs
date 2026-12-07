@@ -18,6 +18,9 @@ socket.onmessage = ({ data }) => {
       requestId, responseCode: body ? 200 : 404,
       responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
       body: Buffer.from(JSON.stringify(body ?? {})).toString('base64'),
+    }).catch(error => {
+      // A viewport navigation may cancel requests before DevTools fulfills them.
+      if (error.message !== 'Fetch.fulfillRequest: Invalid InterceptionId.') throw error;
     });
   }
   pending.get(message.id)?.(message);
@@ -39,6 +42,7 @@ async function evaluate(expression) {
 }
 
 const fixture = [
+  ['clock', { block: 'clock', title: '北京时间', timeZone: 'Asia/Shanghai' }],
   ['gauge', { block: 'meters', title: 'Remaining quota', source: 'Fixture', balance: '320 USD', items: Array.from({ length: 4 }, (_, index) => ({ id: `window${index}`, label: `Window ${index + 1}`, value: .32 + index * .1, resetsAt: '2099-01-01T00:00:00Z' })) }],
   ['stat', { block: 'value', value: '92', unit: 'ms', label: 'Latency', flip: { value: '132', label: 'Peak' } }],
   ['stats', { block: 'cluster', label: 'Resources', items: Array.from({ length: 4 }, (_, index) => ({ id: `resource${index}`, title: `Resource ${index + 1}`, value: String(index + 1) })) }],
@@ -57,7 +61,9 @@ try {
     const horizontal = width > height;
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const shapes = [...squareGrid, ...(horizontal ? [[6, 2], [6, 4]] : [[2, 6], [4, 6]])];
-    const tiles = fixture.flatMap(([name, content]) => shapes.map(([columns, rows]) => ({ id: `${name}-${columns}x${rows}`, span: { columns, rows }, content })));
+    const tiles = fixture.flatMap(([name, content]) => shapes.map(([columns, rows]) => ({ id: `${name}-${columns}x${rows}`, span: { columns, rows }, content,
+      ...(name === 'gauge' && columns === rows && [1, 2, 4].includes(columns) ? { supportedSizes: [{ columns: 2, rows: 2 }] } : {}),
+    })));
     // Split the fixture to respect the protocol's per-source tile cap.
     const feeds = Object.fromEntries(fixture.map(([name]) => [name, { version: 1, refreshMs: 3_600_000, tiles: tiles.filter(tile => tile.id.startsWith(`${name}-`)) }]));
     responses = {
@@ -105,6 +111,25 @@ try {
       assert.ok(Math.abs(value / scale.cell - ratio) < .001, `${width}×${height}: ${JSON.stringify(scale)}`);
     }
     assert.equal(results?.length, tiles.length, `${width}×${height}: all fixture tiles must mount; got ${results?.map(tile => tile.id).join(', ')}`);
+    const unsupported = await evaluate(`(() => {
+      const tile = document.querySelector('[data-widget-id="gauge:gauge-1x1"]');
+      return {
+        message: tile.querySelector('.tile-unsupported-size')?.textContent,
+        renderedContent: Boolean(tile.querySelector('.account-content')),
+      };
+    })()`);
+    assert.match(unsupported.message, /支持 2×2/);
+    assert.equal(unsupported.renderedContent, false);
+    const gauge = await evaluate(`[2, 4].map(size => {
+      const tile = document.querySelector('[data-widget-id="gauge:gauge-' + size + 'x' + size + '"]');
+      return {
+        font: parseFloat(getComputedStyle(tile.querySelector('.remaining-value')).fontSize),
+        readings: tile.querySelectorAll('.remaining-value').length,
+      };
+    })`);
+    assert.equal(gauge[1].readings, gauge[0].readings);
+    assert.ok(Math.abs(gauge[1].font / gauge[0].font - 2) < .001);
+
     for (const [columns, rows] of shapes) {
       const noteSelector = JSON.stringify(`.start-mosaic > [data-widget-id="note:note-${columns}x${rows}"]`);
       const note = await evaluate(`(() => {

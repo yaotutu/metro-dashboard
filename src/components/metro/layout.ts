@@ -27,7 +27,7 @@ export function applyLayout<T extends MetroEntry>(entries: readonly T[], saved: 
   arranged.push(...entries.filter((entry) => !seen.has(entry.id)));
   return arranged.map((entry) => {
     const span = saved.spans[entry.id];
-    if (!span || !entry.sizeOptions?.some((option) => isSameSpan(option.span, span))) return entry;
+    if (!span || (!entry.supportedSizes && !entry.sizeOptions?.some(option => isSameSpan(option.span, span)))) return entry;
     return { ...entry, span };
   });
 }

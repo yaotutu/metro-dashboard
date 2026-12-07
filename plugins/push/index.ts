@@ -11,6 +11,7 @@ const WATCH_MS = 500;
  */
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'push', title: 'Push Tiles', description: 'Show tiles updated through the push API.', kind: 'builtin', config: { slot: { description: 'Select the content for this tile.', required: true } }, environment: ['PUSH_TILES_CONFIG', 'PUSH_STATE_FILE'],
   },
   cacheMs: 5_000,

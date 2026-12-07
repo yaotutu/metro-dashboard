@@ -11,7 +11,7 @@ function pressOffset(position: number, extent: number) {
   return Math.max(-1, Math.min(1, (position / extent - .5) * 2));
 }
 
-export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 'accent', wallpaper = tone === 'accent', className = '' }: {
+export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 'accent', wallpaper = tone === 'accent', className = '', layoutScale = 1 }: {
   children: ReactNode;
   /** Widget identity: the wall addresses this tile for rearranging. */
   id?: string;
@@ -21,6 +21,7 @@ export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 
   wallpaper?: boolean;
   order?: number;
   className?: string;
+  layoutScale?: number;
 }) {
   const [tilt, setTilt] = useState<TileTilt | null>(null);
   const editing = useTileEditing();
@@ -49,6 +50,7 @@ export function Tile({ children, id, span = tileSizes.square, order = 0, tone = 
     <div className={`metro-tile${className ? ` ${className}` : ''}`} data-tile-item data-widget-id={id} data-tone={tone} data-photo-tile={wallpaper || undefined} data-pressed={!!pressed || undefined}
       style={{
         ...tileSpanStyle(span),
+        '--tile-layout-scale': layoutScale,
         '--flip-delay': `${phase * 480}ms`,
         ...(pressed && {
           '--press-x': `${pressed.rotateX}deg`,

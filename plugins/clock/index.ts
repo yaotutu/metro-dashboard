@@ -15,6 +15,7 @@ async function collectTile({ config }: { config?: Readonly<Record<string, unknow
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 1, rows: 1 }, { columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'clock',
     title: 'Clock',
     description: 'Display device time in a configured time zone.',

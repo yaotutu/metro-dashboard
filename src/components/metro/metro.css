@@ -55,18 +55,19 @@
 }
 .metro-tile {
   /* One design unit is one hundredth of a grid cell. */
-  --tile-px: calc(var(--type-unit, 100px) / 100);
+  --tile-visual-unit: calc(var(--type-unit, 100px) * var(--tile-layout-scale, 1));
+  --tile-px: calc(var(--tile-visual-unit) / 100);
   --tile-pad: calc(12 * var(--tile-px));
-  --tile-font-hero: calc(var(--type-unit, 100px) * .49);
-  --tile-font-value: calc(var(--type-unit, 100px) * .35);
-  --tile-font-secondary-value: calc(var(--type-unit, 100px) * .25);
-  --tile-font-compact-value: calc(var(--type-unit, 100px) * .20);
-  --tile-font-title: calc(var(--type-unit, 100px) * .17);
-  --tile-font-label: calc(var(--type-unit, 100px) * .135);
-  --tile-font-meta: calc(var(--type-unit, 100px) * .11);
-  --tile-glyph-main: calc(var(--type-unit, 100px) * .4);
-  --tile-glyph-supporting: calc(var(--type-unit, 100px) * .27);
-  --tile-glyph-compact: calc(var(--type-unit, 100px) * .16);
+  --tile-font-hero: calc(var(--tile-visual-unit) * .49);
+  --tile-font-value: calc(var(--tile-visual-unit) * .35);
+  --tile-font-secondary-value: calc(var(--tile-visual-unit) * .25);
+  --tile-font-compact-value: calc(var(--tile-visual-unit) * .20);
+  --tile-font-title: calc(var(--tile-visual-unit) * .17);
+  --tile-font-label: calc(var(--tile-visual-unit) * .135);
+  --tile-font-meta: calc(var(--tile-visual-unit) * .11);
+  --tile-glyph-main: calc(var(--tile-visual-unit) * .4);
+  --tile-glyph-supporting: calc(var(--tile-visual-unit) * .27);
+  --tile-glyph-compact: calc(var(--tile-visual-unit) * .16);
   position: relative;
   isolation: isolate;
   min-width: 0;
@@ -93,6 +94,8 @@
    它只管三件事——填满磁贴的内容盒、不撑破、不溢出；
    内部怎么排版由面板自己决定（再加自己的 grid/flex）。 */
 .tile-view { height: 100%; min-width: 0; min-height: 0; }
+.tile-unsupported-size { display: flex; flex-direction: column; justify-content: center; gap: calc(4 * var(--tile-px)); font-size: var(--tile-font-meta); line-height: 1.15; overflow-wrap: anywhere; }
+.tile-unsupported-size strong { font-size: var(--tile-font-label); }
 @media (prefers-reduced-motion: no-preference) {
   .metro-tile[data-pressed='true']:not(.tile-dragging) {
     transform: perspective(650px) translateZ(var(--press-depth)) rotateX(var(--press-x)) rotateY(var(--press-y));
@@ -152,7 +155,7 @@
 .flip-viewport {
   position: relative;
   display: grid;
-  perspective: calc(6 * var(--type-unit, 100px));
+  perspective: calc(6 * var(--tile-visual-unit));
   overflow: hidden;
 }
 .flip-card { display: grid; grid-template-columns: minmax(0, 1fr); transform-style: preserve-3d; }
@@ -244,13 +247,13 @@
   align-items: center;
   align-content: center;
   justify-content: center;
-  gap: calc(4 * var(--tile-px)) calc(var(--type-unit, 100px) * .17);
+  gap: calc(4 * var(--tile-px)) calc(var(--tile-visual-unit) * .17);
   text-align: center;
 }
 .flip-back .metric-readout { --glyph-size: var(--tile-glyph-supporting); justify-content: flex-start; text-align: start; }
 /* Keep the number and period together when they move beside the icon. */
 .metric-reading {
-  flex: 0 1 min(100%, calc(var(--type-unit, 100px) * 2));
+  flex: 0 1 min(100%, calc(var(--tile-visual-unit) * 2));
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -267,8 +270,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stat-tile { --tile-inset: calc(var(--type-unit, 100px) * .07); }
-.stat-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: calc(var(--type-unit, 100px) * .035); text-align: center; }
+.stat-tile { --tile-inset: calc(var(--tile-visual-unit) * .07); }
+.stat-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: calc(var(--tile-visual-unit) * .035); text-align: center; }
 .stat-value { font-size: var(--tile-font-compact-value); font-weight: 400; letter-spacing: -.02em; line-height: 1.04; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-value small { font-size: var(--tile-font-meta); }
 .stat-caption {

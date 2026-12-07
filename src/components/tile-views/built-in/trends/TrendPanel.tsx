@@ -90,7 +90,9 @@ export default function TrendPanel({ spec, span, motionControl }: { spec: Extrac
             const grid = panel.current?.closest('.start-mosaic');
             if (!grid) return;
             const size = Number.parseFloat(getComputedStyle(grid).gridAutoRows);
-            if (size > 0) setCellSize(size);
+            const tile = panel.current?.closest('.metro-tile');
+            const scale = tile ? Number(getComputedStyle(tile).getPropertyValue('--tile-layout-scale')) : 1;
+            if (size > 0) setCellSize(size * (scale || 1));
           }}>
             <BarChart data={points} accessibilityLayer aria-label={title} margin={{ top: 5 * scale, right: 4 * scale, left: 0, bottom: 0 }}>
               <defs>

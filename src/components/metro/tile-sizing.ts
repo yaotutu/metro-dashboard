@@ -1,4 +1,4 @@
-import { isSameSpan, type MetroSizeOption, type TileDimensions, type TileSpan } from './types';
+import { isSameSpan, parseTileDimensions, type MetroSizeOption, type TileDimensions, type TileSpan } from './types';
 
 export const crossTracks = 4;
 export type TileProfile = 'portrait' | 'compact-portrait' | 'landscape';
@@ -7,6 +7,37 @@ export function tileDimensionsFor(span: TileSpan, profile: TileProfile): TileDim
   const size = (profile === 'compact-portrait' ? span.compact : undefined) ?? span;
   if (profile === 'landscape') return { columns: size.columns, rows: Math.min(size.rows, crossTracks) };
   return { columns: Math.min(size.columns, crossTracks), rows: size.rows };
+}
+
+/** Prefer the closest declared layout when several bases fit the same footprint. */
+export function tileLayoutFor(bases: readonly TileDimensions[] | undefined, size: TileDimensions) {
+  if (!bases) return { base: size, scale: 1 };
+  let match: { base: TileDimensions; scale: number } | undefined;
+  for (const base of bases) {
+    const scale = size.columns / base.columns;
+    if (!Number.isInteger(scale) || scale < 1 || base.rows * scale !== size.rows) continue;
+    if (!match || scale < match.scale) match = { base, scale };
+  }
+  return match;
+}
+
+export function supportsTileSize(bases: readonly TileDimensions[] | undefined, size: TileDimensions): boolean {
+  return tileLayoutFor(bases, size) !== undefined;
+}
+
+export function scaledSizeOptions(bases: readonly TileDimensions[]): MetroSizeOption[] {
+  const options = new Map<string, MetroSizeOption>();
+  for (const base of bases) {
+    for (let scale = 1; ; scale++) {
+      const columns = base.columns * scale;
+      const rows = base.rows * scale;
+      if (Math.min(columns, rows) > crossTracks || !parseTileDimensions(columns, rows)) break;
+      const label = `${columns}×${rows}`;
+      options.set(label, { id: label, label, span: { columns, rows } });
+    }
+  }
+  return [...options.values()].sort((a, b) => a.span.columns * a.span.rows - b.span.columns * b.span.rows
+    || a.span.columns - b.span.columns);
 }
 
 export function sizeChoicesFor(options: readonly MetroSizeOption[], activeSpan: TileSpan | undefined, profile: TileProfile) {

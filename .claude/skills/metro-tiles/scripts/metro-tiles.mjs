@@ -41,6 +41,7 @@ export default defineCollectionPlugin({
     title: '${id}',
     description: '示例数据，等待接入真实来源。',
     kind: 'demo',
+    supportedSizes: [{ columns: 2, rows: 2 }],
   },
   collectTile,
   async collect() {
@@ -50,6 +51,8 @@ export default defineCollectionPlugin({
 `;
   const documentation = [
     `# ${id}`,
+    '',
+    '支持的基准版式（列 × 行）：`2×2`。',
     '',
     '此插件目前使用示例数据。接入真实来源后，在这里说明参数、凭证环境变量和读数。',
     '',

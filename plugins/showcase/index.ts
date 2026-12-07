@@ -64,6 +64,7 @@ export function showcaseManifest(now: number, language: 'zh' | 'en' = 'zh'): Met
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'showcase', title: 'Showcase', description: 'Display animated tiles driven by simulated data.', kind: 'demo', config: { scene: { description: 'Select the content for this tile.', required: true } }, environment: ['SHOWCASE_LANGUAGE'],
   },
   cacheMs: 0,

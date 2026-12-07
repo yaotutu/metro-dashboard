@@ -67,6 +67,7 @@ export default defineCollectionPlugin({
     title: 'NAS 状态',
     description: '显示 NAS 的 CPU 温度或磁盘余量。',
     kind: 'integration',
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     config: {
       endpoint: { description: 'NAS 读数接口的 HTTP(S) 地址。', required: true },
       metric: { description: 'cpu 或 storage。', required: true },

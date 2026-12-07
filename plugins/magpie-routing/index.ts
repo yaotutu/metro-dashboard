@@ -45,6 +45,7 @@ export function magpieRoutingManifest(trace: RoutingTrace): MetroManifest {
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 4, rows: 2 }, { columns: 4, rows: 4 }],
     id: 'magpie-routing', title: 'Magpie Routing', description: 'Stream agent-to-model routing activity.', kind: 'integration', environment: ['MAGPIE_URL'],
   },
   // 不缓存：浏览器问一次就取一次 trace。磁贴是"此刻"的画面，

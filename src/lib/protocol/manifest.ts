@@ -9,7 +9,7 @@
  * Everything crossing this boundary is untrusted: use parseManifest(), which keeps
  * only well-formed tiles so one malformed entry can never break the wall.
  */
-import { parseTileDimensions, tileIcons, tileSizes, tileTones, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
+import { parseTileDimensions, tileIcons, tileSizes, tileTones, type TileDimensions, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
 
 export type { TileIcon, TileSpan, TileTone };
 
@@ -81,6 +81,7 @@ export type TileSpec = {
   tone?: TileTone;
   /** Sizes the resize picker may offer; omit for tiles that cannot resize. */
   sizeOptions?: TileSizeOption[];
+  supportedSizes?: readonly TileDimensions[];
   notification?: TileNotification;
   content: ContentBlock;
 };
@@ -150,6 +151,20 @@ function parseFace(v: unknown): ValueFace | null {
 function iconField(v: Record<string, unknown>) {
   const icon = parseIcon(v.icon);
   return icon ? { icon } : {};
+}
+
+export function parseSupportedSizes(value: unknown): TileDimensions[] | null {
+  if (!Array.isArray(value) || !value.length) return null;
+  const sizes = new Map<string, TileDimensions>();
+  for (const item of value) {
+    if (!item || typeof item !== 'object') return null;
+    const size = parseTileDimensions(item.columns, item.rows);
+    if (!size) return null;
+    const key = `${size.columns}×${size.rows}`;
+    if (sizes.has(key)) return null;
+    sizes.set(key, size);
+  }
+  return [...sizes.values()];
 }
 
 function parseSizeOptions(v: unknown): TileSizeOption[] | undefined {
@@ -360,17 +375,19 @@ export function parseManifest(payload: unknown): MetroManifest | null {
   if (w.version !== MANIFEST_VERSION || !Array.isArray(w.tiles)) return null;
   const tiles = w.tiles.flatMap((raw): TileSpec[] => {
     if (typeof raw !== 'object' || raw === null) return [];
-    const { id, span, tone, sizeOptions, content, notification } = raw as Record<string, unknown>;
+    const { id, span, tone, sizeOptions, supportedSizes, content, notification } = raw as Record<string, unknown>;
     const parsedSpan = parseSpan(span);
     const parsedContent = parseContent(content);
     const parsedTone = parseTone(tone);
     const parsedOptions = parseSizeOptions(sizeOptions);
     const parsedNotification = parseTileNotification(notification);
-    if (!isString(id) || !parsedSpan || !parsedContent) return [];
+    const supported = parseSupportedSizes(supportedSizes);
+    if (!isString(id) || !parsedSpan || !parsedContent || (supportedSizes !== undefined && !supported)) return [];
     return [{
       id, span: parsedSpan, content: parsedContent,
       ...(parsedTone ? { tone: parsedTone } : {}),
       ...(parsedOptions ? { sizeOptions: parsedOptions } : {}),
+      ...(supported ? { supportedSizes: supported } : {}),
       ...(parsedNotification ? { notification: parsedNotification } : {}),
     }];
   }).slice(0, MAX_TILES);

@@ -1,4 +1,5 @@
-import type { ContentBlock, MetroManifest, TileNotification, TileSpec } from './manifest';
+import type { TileDimensions } from '../../components/metro/types';
+import { parseSupportedSizes, type ContentBlock, type MetroManifest, type TileNotification, type TileSpec } from './manifest';
 import type { AppPayload, TileTemplateId } from './templates';
 
 /** A single-tile collector supplies content, never tile identity or geometry. */
@@ -43,6 +44,8 @@ export type PluginMetadata<Id extends string = string> = {
   kind: 'integration' | 'builtin' | 'demo';
   config?: Readonly<Record<string, { description: string; required?: boolean }>>;
   environment?: readonly string[];
+  /** Base layouts shared by every supported configuration. The wall derives larger integer multiples. */
+  supportedSizes: readonly [TileDimensions, ...TileDimensions[]];
 };
 
 export type RegisteredCollectionPlugin<Id extends string = string> = CollectionPlugin & {
@@ -51,6 +54,9 @@ export type RegisteredCollectionPlugin<Id extends string = string> = CollectionP
 };
 
 export function defineCollectionPlugin<const Id extends string, T extends CollectionPlugin>(plugin: T & { metadata: PluginMetadata<Id>; collectTile: NonNullable<CollectionPlugin['collectTile']> }): T & RegisteredCollectionPlugin<Id> {
+  if (!parseSupportedSizes(plugin.metadata.supportedSizes)) {
+    throw new Error(`${plugin.metadata.id}: invalid or missing supportedSizes`);
+  }
   return plugin;
 }
 

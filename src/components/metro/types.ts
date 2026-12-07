@@ -56,6 +56,8 @@ export type MetroEntry = {
   span: TileSpan;
   /** Offered in the resize picker; leave out (or empty) for tiles that cannot resize. */
   sizeOptions?: readonly MetroSizeOption[];
+  /** Base layouts supported by this content, before integer scaling. */
+  supportedSizes?: readonly TileDimensions[];
 };
 
 /** A Windows Phone toast: one banner, one message, raised by a data event. */

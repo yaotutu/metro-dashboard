@@ -23,6 +23,7 @@ export function googleManifest(accounts: readonly QuotaAccount[]): MetroManifest
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'google', title: 'Google Quotas', description: 'Read Google model quotas using Antigravity credentials.', kind: 'integration', config: { account: { description: 'Select the content for this tile.', required: true } }, environment: ['GOOGLE_TOKEN_FILE', 'GOOGLE_QUOTA_URL', 'GOOGLE_ANTIGRAVITY_UA', 'AGY_BIN'],
   },
   timeoutMs: 65_000,

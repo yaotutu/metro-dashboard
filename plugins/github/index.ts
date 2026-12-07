@@ -6,6 +6,7 @@ const repoPattern = /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_.-]{1,100}$/i;
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'github', title: 'GitHub Stars', description: 'Show repository stars and notify on increases.', kind: 'integration',
     config: { repo: { description: 'Repository in owner/name format.', required: true }, alias: { description: 'Display name.' }, tokenEnv: { description: 'Name of an optional token environment variable.' } },
   },

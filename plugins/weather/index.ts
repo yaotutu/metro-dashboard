@@ -54,6 +54,7 @@ async function collectTile({ signal, config }: { signal: AbortSignal; config?: R
 
 export default defineCollectionPlugin({
   metadata: {
+    supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
     id: 'weather',
     title: 'Weather',
     description: 'Show current weather from Open-Meteo for a configured location.',
