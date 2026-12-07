@@ -9,7 +9,7 @@
   ├── / ───────────────→ 页面与磁贴组件
   ├── /api/sources ────→ dashboard.config.json
   ├── /api/feed/<id> ──→ 插件快照 ──→ plugins/<id>/ ────→ 上游接口或本地数据
-  ├── /api/feed/<id>/stream → SSE 推送（插件有上游流时）
+  ├── /api/feed/stream ──────→ SSE 推送（整墙共用一条连接）
   │                    └ URL 代理 ──────────────────────→ 已登记的 JSON 源
   ├── /api/module/<id> → ES 模块代理 ────────────────────→ 已登记的模块源
   └── /photos/... ─────→ public/photos/ 中的静态图片
@@ -71,10 +71,10 @@ URL 源使用 5 秒缓存和 10 秒超时，失败时也可返回上次成功的
 
 ## 推送：SSE 而不是干等轮询
 
-浏览器对每个源开一条 `EventSource`（`/api/feed/<id>/stream`），服务在源的数据变化时主动把新的快照推过去。插件实现 `subscribe` 就能享受这条通道：上游推一下，磁砖就跟着变，不用等下一次轮询。轮询没有取消——它退成兜底（插件自己声明的 `refreshMs`，下限 5 秒），流断了墙照样更新。
+看板页面通过一条 `EventSource`（`/api/feed/stream`）接收各个源的更新。每条消息携带源 ID 和快照。插件实现 `subscribe` 后，上游变化会触发推送；浏览器仍按数据源轮询，并在页面隐藏时关闭推送连接。
 
 上游先推、trace 后落地的场合，插件可以在 `subscribe` 里补一次跟进读取（`plugins/magpie-routing` 就是这么做的），这样磁砖上不会出现"节点已经在飞、状态还没落地"的空档。
 
-推给浏览器的是和 `/api/feed/<id>` 一样的信封（`payload` + `degraded`），所以两条通道的解析只有一份。
+消息中的 `snapshot` 和 `/api/feed/<id>` 响应结构一致，轮询和推送共用快照解析。
 
 `pnpm verify` 依次执行 lint、类型检查、单测和生产构建。运行和重启约定见 [AGENTS.md](https://github.com/yaotutu/metro-dashboard/blob/main/AGENTS.md)。

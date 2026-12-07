@@ -148,7 +148,7 @@ export default function RoutingPanel({ spec }: { spec: RoutingBlock }) {
       if (!available || needed <= available) continue;
       const current = Number.parseFloat(getComputedStyle(name).fontSize);
       if (!Number.isFinite(current)) continue;
-      name.style.fontSize = `${Math.max(12, current * (available / needed) - .5)}px`;
+      name.style.fontSize = `${current * (available / needed) * .98}px`;
     }
   }, []);
 

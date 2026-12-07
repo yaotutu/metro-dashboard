@@ -7,7 +7,7 @@
 
 `.metro-tile` 按网格单元尺寸提供统一字号。`--tile-font-title` 用于磁贴名称和详情标题，`--tile-font-label` 用于周期、单位和说明，`--tile-font-meta` 用于来源与辅助信息。数值按主读数、并列读数、次要读数和小砖读数使用 `--tile-font-hero`、`--tile-font-value`、`--tile-font-secondary-value` 和 `--tile-font-compact-value`。
 
-`.tile-caption-line` 让名称和来源共用基线，空间不足时把来源排到名称上方。`.tile-glyph` 使用主图标尺寸，模板可通过 `--glyph-size` 选用辅助或小砖图标尺寸。主网格和磁贴组共用随视口宽度变化的 4–7px 间距。
+`.tile-caption-line` 让名称和来源共用基线，空间不足时把来源排到名称上方。`.tile-glyph` 使用主图标尺寸，模板可通过 `--glyph-size` 选用辅助或小砖图标尺寸。横屏用可用高度决定格边长，竖屏用可用宽度。主网格和磁贴组的格缝都是格边长的 5%。磁贴内部用 `--tile-px` 表示格边长的百分之一，字号、间距、图标和控件按该单位取值。同一规格随屏幕整体缩放。
 
 ## 分层约定
 

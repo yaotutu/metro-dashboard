@@ -14,6 +14,8 @@ const compact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFra
 export default function TrendPanel({ spec, span, motionControl }: { spec: Extract<ContentBlock, { block: 'chart' }>; span: TileSpan; motionControl?: ReactNode }) {
   const [view, setView] = useState<'glance' | 'chart' | 'table'>('glance');
   const hatch = useId();
+  const [cellSize, setCellSize] = useState(100);
+  const scale = cellSize / 100;
   const { columns, rows } = useTileDimensions(span);
   const { points, title, source, unit, valueLabel, latestSuffix } = spec;
   const density = columns === 1 || rows === 1 ? 'summary'
@@ -84,21 +86,26 @@ export default function TrendPanel({ spec, span, motionControl }: { spec: Extrac
       )}
       {showChart && (
         <div className="trend-chart" data-no-tile-tilt style={{ '--chart-hatch': `url(#${hatch})` } as React.CSSProperties}>
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <BarChart data={points} accessibilityLayer aria-label={title} margin={{ top: 5, right: 4, left: 0, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} onResize={() => {
+            const grid = panel.current?.closest('.start-mosaic');
+            if (!grid) return;
+            const size = Number.parseFloat(getComputedStyle(grid).gridAutoRows);
+            if (size > 0) setCellSize(size);
+          }}>
+            <BarChart data={points} accessibilityLayer aria-label={title} margin={{ top: 5 * scale, right: 4 * scale, left: 0, bottom: 0 }}>
               <defs>
-                <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <path d="M0 0v4" className="chart-hatching" strokeWidth="2" />
+                <pattern id={hatch} width={4 * scale} height={4 * scale} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <path d={`M0 0v${4 * scale}`} className="chart-hatching" strokeWidth={2 * scale} />
                 </pattern>
               </defs>
               {!glance && <CartesianGrid vertical={false} stroke="var(--line)" />}
-              <XAxis dataKey="label" hide={glance} tickLine={false} axisLine={{ stroke: 'var(--line)' }} tick={{ fill: 'var(--chart-muted)', fontSize: 10 }} minTickGap={15} interval="preserveStartEnd" tickMargin={5} height={20} />
-              <YAxis hide={glance} tickCount={4} tickLine={false} axisLine={false} width={35} tickFormatter={(value: number) => compact.format(value)} tick={{ fill: 'var(--chart-muted)', fontSize: 10 }} />
+              <XAxis dataKey="label" hide={glance} tickLine={false} axisLine={{ stroke: 'var(--line)' }} tick={{ fill: 'var(--chart-muted)', fontSize: 10 * scale }} minTickGap={15 * scale} interval="preserveStartEnd" tickMargin={5 * scale} height={20 * scale} />
+              <YAxis hide={glance} tickCount={4} tickLine={false} axisLine={false} width={35 * scale} tickFormatter={(value: number) => compact.format(value)} tick={{ fill: 'var(--chart-muted)', fontSize: 10 * scale }} />
               <Tooltip isAnimationActive={false} cursor={{ fill: 'var(--chart-hover)' }} content={({ active, label, payload }) => {
                 const value = payload?.[0]?.value;
                 return active && typeof value === 'number' ? <div className="chart-tooltip" role="status">{label} · {number.format(value)}{unitText}</div> : null;
               }} />
-              <Bar dataKey="value" name={valueLabel} maxBarSize={glance ? 20 : 24} radius={[4, 4, 0, 0]} fill="var(--series)" isAnimationActive={false} />
+              <Bar dataKey="value" name={valueLabel} maxBarSize={(glance ? 20 : 24) * scale} radius={[4 * scale, 4 * scale, 0, 0]} fill="var(--series)" isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>

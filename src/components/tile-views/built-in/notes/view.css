@@ -1,5 +1,5 @@
-.notice-content { display: flex; flex-direction: column; gap: 4px; }
-.notice-heading { --glyph-size: var(--tile-glyph-supporting); display: flex; flex: none; align-items: center; gap: 6px; }
+.notice-content { display: flex; flex-direction: column; gap: calc(4 * var(--tile-px)); }
+.notice-heading { --glyph-size: var(--tile-glyph-supporting); display: flex; flex: none; align-items: center; gap: calc(6 * var(--tile-px)); }
 .notice-heading .tile-caption, .notice-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notice-content[data-title-only='true'] { justify-content: end; }
 .notice-content[data-title-only='true'] .tile-caption {
@@ -42,7 +42,7 @@
   min-height: 0;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: max(11px, var(--tile-font-label));
+  font-size: var(--tile-font-label);
   line-height: 1.22;
   white-space: pre-line;
 }

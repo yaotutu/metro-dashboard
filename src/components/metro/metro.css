@@ -10,7 +10,7 @@
   --inset-end: max(10px, env(safe-area-inset-bottom));
   --inset-right: max(clamp(10px, 2.4vw, 32px), env(safe-area-inset-right));
   position: relative;
-  width: min(100%, 1280px);
+  width: 100%;
   height: 100dvh;
   box-sizing: border-box;
   margin-inline: auto;
@@ -21,12 +21,13 @@
   touch-action: pan-y pinch-zoom;
 }
 .metro-screen::-webkit-scrollbar { display: none; }
-.start-wall { --tile-gap: clamp(4px, calc(1px + .6vw), 7px); container-type: inline-size; }
+.start-wall { container-type: inline-size; }
 .start-mosaic {
-  /* Divide the non-scrolling axis into square cells after reserving the gaps. */
+  /* Reserve a gutter equal to 5% of one cell between adjacent tracks. */
   --cross-size: 100cqw;
-  --type-unit: max(0px, calc((var(--cross-size) - (var(--cross-tracks) - 1) * var(--tile-gap)) / var(--cross-tracks)));
-  --tile-pad: clamp(6px, calc(var(--type-unit) * .12), 19px);
+  --gutter-ratio: .05;
+  --type-unit: max(0px, calc(var(--cross-size) / (var(--cross-tracks) + (var(--cross-tracks) - 1) * var(--gutter-ratio))));
+  --tile-gap: calc(var(--type-unit) * var(--gutter-ratio));
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--cross-tracks), var(--type-unit));
@@ -53,17 +54,19 @@
   gap: var(--tile-gap);
 }
 .metro-tile {
-  /* Scale text by its role across templates, using the available grid cell size. */
-  --tile-font-hero: clamp(21px, calc(var(--type-unit, 80px) * .49), 62px);
-  --tile-font-value: clamp(15px, calc(var(--type-unit, 80px) * .35), 46px);
-  --tile-font-secondary-value: clamp(15px, calc(var(--type-unit, 80px) * .25), 34px);
-  --tile-font-compact-value: clamp(11px, calc(var(--type-unit, 80px) * .20), 27px);
-  --tile-font-title: clamp(11px, calc(var(--type-unit, 80px) * .17), 23px);
-  --tile-font-label: clamp(10px, calc(var(--type-unit, 80px) * .135), 18px);
-  --tile-font-meta: clamp(9px, calc(var(--type-unit, 80px) * .11), 14px);
-  --tile-glyph-main: clamp(15px, calc(var(--type-unit, 80px) * .4), 52px);
-  --tile-glyph-supporting: clamp(14px, calc(var(--type-unit, 80px) * .27), 34px);
-  --tile-glyph-compact: clamp(10px, calc(var(--type-unit, 80px) * .16), 22px);
+  /* One design unit is one hundredth of a grid cell. */
+  --tile-px: calc(var(--type-unit, 100px) / 100);
+  --tile-pad: calc(12 * var(--tile-px));
+  --tile-font-hero: calc(var(--type-unit, 100px) * .49);
+  --tile-font-value: calc(var(--type-unit, 100px) * .35);
+  --tile-font-secondary-value: calc(var(--type-unit, 100px) * .25);
+  --tile-font-compact-value: calc(var(--type-unit, 100px) * .20);
+  --tile-font-title: calc(var(--type-unit, 100px) * .17);
+  --tile-font-label: calc(var(--type-unit, 100px) * .135);
+  --tile-font-meta: calc(var(--type-unit, 100px) * .11);
+  --tile-glyph-main: calc(var(--type-unit, 100px) * .4);
+  --tile-glyph-supporting: calc(var(--type-unit, 100px) * .27);
+  --tile-glyph-compact: calc(var(--type-unit, 100px) * .16);
   position: relative;
   isolation: isolate;
   min-width: 0;
@@ -130,7 +133,7 @@
 .metro-screen[data-editing='true'] .start-mosaic > [data-widget-id] { touch-action: none; }
 .tile-caption { margin: 0; font-size: var(--tile-font-title); line-height: 1.12; font-weight: 400; overflow-wrap: anywhere; }
 /* If the source wraps to another row, keep the title anchored to the bottom. */
-.tile-caption-line { min-width: 0; display: flex; flex-wrap: wrap-reverse; align-items: baseline; gap: 2px 8px; }
+.tile-caption-line { min-width: 0; display: flex; flex-wrap: wrap-reverse; align-items: baseline; gap: calc(2 * var(--tile-px)) calc(8 * var(--tile-px)); }
 .tile-caption-meta { min-width: 0; color: var(--tile-secondary); font-size: var(--tile-font-meta); line-height: 1.1; overflow-wrap: anywhere; }
 .tile-glyph { flex: none; width: var(--glyph-size, var(--tile-glyph-main)); height: auto; }
 /* Count badge, like a WP iconic tile's unread count; the caption always repeats the number in text. */
@@ -149,7 +152,7 @@
 .flip-viewport {
   position: relative;
   display: grid;
-  perspective: clamp(460px, 125cqw, 1400px);
+  perspective: calc(6 * var(--type-unit, 100px));
   overflow: hidden;
 }
 .flip-card { display: grid; grid-template-columns: minmax(0, 1fr); transform-style: preserve-3d; }
@@ -195,9 +198,6 @@
     --span-rows: var(--tile-compact-rows);
   }
 }
-@media (max-width: 579px) and (max-height: 760px) {
-  .start-mosaic { --tile-pad: clamp(5px, calc(var(--type-unit) * .1), 8px); }
-}
 @media (orientation: landscape) {
   .metro-screen { overflow: auto hidden; touch-action: pan-x pinch-zoom; }
   .start-mosaic {
@@ -223,12 +223,12 @@
 /* Both headline faces share the same lower caption band. The pause button is not animated. */
 .metric-content { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .metric-content .flip-card { grid-template-rows: minmax(0, 1fr); }
-.metric-content .flip-face { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 5px; }
-.metric-content[data-brief='true'] .flip-face { gap: 2px; }
+.metric-content .flip-face { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: calc(5 * var(--tile-px)); }
+.metric-content[data-brief='true'] .flip-face { gap: calc(2 * var(--tile-px)); }
 .metric-content[data-brief='true'] .metric-caption { font-size: var(--tile-font-label); }
 @media (prefers-reduced-motion: no-preference) {
-  .metric-content { --metric-control-size: 28px; }
-  .metric-content[data-brief='true'] { --metric-control-size: 22px; }
+  .metric-content { --metric-control-size: calc(28 * var(--tile-px)); }
+  .metric-content[data-brief='true'] { --metric-control-size: calc(22 * var(--tile-px)); }
   .metric-content[data-controls='true'] .metric-caption {
     min-height: var(--metric-control-size);
     padding-inline-end: var(--metric-control-size);
@@ -244,17 +244,17 @@
   align-items: center;
   align-content: center;
   justify-content: center;
-  gap: 4px clamp(8px, calc(var(--type-unit, 80px) * .17), 24px);
+  gap: calc(4 * var(--tile-px)) calc(var(--type-unit, 100px) * .17);
   text-align: center;
 }
 .flip-back .metric-readout { --glyph-size: var(--tile-glyph-supporting); justify-content: flex-start; text-align: start; }
 /* Keep the number and period together when they move beside the icon. */
 .metric-reading {
-  flex: 0 1 min(100%, max(134px, calc(var(--type-unit, 80px) * 2)));
+  flex: 0 1 min(100%, calc(var(--type-unit, 100px) * 2));
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  gap: calc(4 * var(--tile-px));
 }
 .metric-reading:only-child { flex-basis: 100%; }
 .metric-reading strong { font-size: var(--tile-font-hero); line-height: 1; letter-spacing: -.025em; font-weight: 200; }
@@ -267,8 +267,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.stat-tile { --tile-inset: clamp(3px, calc(var(--type-unit, 80px) * .07), 10px); }
-.stat-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: clamp(2px, calc(var(--type-unit, 80px) * .035), 5px); text-align: center; }
+.stat-tile { --tile-inset: calc(var(--type-unit, 100px) * .07); }
+.stat-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: calc(var(--type-unit, 100px) * .035); text-align: center; }
 .stat-value { font-size: var(--tile-font-compact-value); font-weight: 400; letter-spacing: -.02em; line-height: 1.04; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-value small { font-size: var(--tile-font-meta); }
 .stat-caption {
@@ -276,7 +276,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: calc(4 * var(--tile-px));
   min-height: 2lh;
   font-size: var(--tile-font-meta);
   line-height: 1.15;
@@ -298,26 +298,26 @@
 .photo-caption {
   position: absolute;
   inset: auto 0 0;
-  padding: max(16px, var(--tile-pad, 12px)) var(--tile-pad, 12px) var(--tile-pad, 12px);
+  padding: calc(16 * var(--tile-px)) var(--tile-pad, 12px) var(--tile-pad, 12px);
   background: linear-gradient(transparent, rgb(0 0 0 / .76) var(--tile-font-title));
 }
-.photo-content[data-controls='true'] .photo-caption { padding-inline-end: calc(var(--tile-pad, 12px) + 32px); }
+.photo-content[data-controls='true'] .photo-caption { padding-inline-end: calc(var(--tile-pad, 12px) + 32 * var(--tile-px)); }
 .photo-content .tile-motion-controls { background: rgb(0 0 0 / .62); }
 .photo-content .tile-motion-controls .motion-toggle { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .photo-content[data-controls='true'] .photo-caption { padding-inline-end: var(--tile-pad, 12px); } }
 
 /* Windows Phone's sliding-dots progress indicator. */
-.wp-progress-wrap { display: grid; justify-items: center; gap: 12px; padding-block: 22px; }
-.wp-progress { display: flex; gap: 5px; }
-.wp-progress i { width: 5px; height: 5px; border-radius: 50%; background: var(--ink, currentcolor); animation: wp-dots 1.9s ease-in-out infinite; }
+.wp-progress-wrap { display: grid; justify-items: center; gap: calc(12 * var(--tile-px, 1px)); padding-block: calc(22 * var(--tile-px, 1px)); }
+.wp-progress { display: flex; gap: calc(5 * var(--tile-px, 1px)); }
+.wp-progress i { width: calc(5 * var(--tile-px, 1px)); height: calc(5 * var(--tile-px, 1px)); border-radius: 50%; background: var(--ink, currentcolor); animation: wp-dots 1.9s ease-in-out infinite; }
 .wp-progress i:nth-child(2) { animation-delay: .07s; }
 .wp-progress i:nth-child(3) { animation-delay: .14s; }
 .wp-progress i:nth-child(4) { animation-delay: .21s; }
 .wp-progress i:nth-child(5) { animation-delay: .28s; }
 @keyframes wp-dots {
-  0%, 12% { transform: translateX(-12px); }
-  48%, 60% { transform: translateX(12px); }
-  92%, 100% { transform: translateX(-12px); }
+  0%, 12% { transform: translateX(calc(-12 * var(--tile-px, 1px))); }
+  48%, 60% { transform: translateX(calc(12 * var(--tile-px, 1px))); }
+  92%, 100% { transform: translateX(calc(-12 * var(--tile-px, 1px))); }
 }
 /* The optional Start photo is revealed by eligible tiles, never the gutters. */
 .metro-screen[data-wallpaper='true'] .metro-tile[data-photo-tile='true'] {

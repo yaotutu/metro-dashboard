@@ -1,7 +1,7 @@
 // Run against a local dashboard and an isolated Chromium with remote debugging enabled.
 import assert from 'node:assert/strict';
 
-const url = 'http://127.0.0.1:17342';
+const url = process.env.DASHBOARD_URL ?? 'http://127.0.0.1:17342';
 const debug = `http://127.0.0.1:${process.env.CHROME_DEBUG_PORT ?? 19443}`;
 const target = await (await fetch(`${debug}/json/new?about:blank`, { method: 'PUT' })).json();
 const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -53,7 +53,7 @@ let checked = 0;
 try {
   await send('Fetch.enable', { patterns: [{ urlPattern: `${url}/api/*` }] });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  for (const [width, height] of [[390, 844], [1280, 800]]) {
+  for (const [width, height] of [[390, 844], [1280, 800], [1600, 2000], [2560, 1440]]) {
     const horizontal = width > height;
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     const shapes = [...squareGrid, ...(horizontal ? [[6, 2], [6, 4]] : [[2, 6], [4, 6]])];
@@ -82,6 +82,27 @@ try {
       })`);
       if (results?.length === tiles.length && results.every(tile => tile.hasContent)) break;
       await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    const scale = await evaluate(`(() => {
+      const grid = document.querySelector('.start-mosaic');
+      const tile = document.querySelector('[data-widget-id="stat:stat-2x2"]');
+      const reading = tile.querySelector('.metric-reading strong');
+      const face = tile.querySelector('.flip-face');
+      const gridStyle = getComputedStyle(grid);
+      const screen = grid.closest('.metro-screen');
+      return {
+        cell: parseFloat(gridStyle.gridAutoRows),
+        gutter: parseFloat(gridStyle.gap),
+        font: parseFloat(getComputedStyle(reading).fontSize),
+        pad: parseFloat(getComputedStyle(face).paddingTop),
+        scrollX: screen.scrollWidth - screen.clientWidth,
+        scrollY: screen.scrollHeight - screen.clientHeight,
+      };
+    })()`);
+    assert.ok(horizontal ? scale.scrollX > 0 && scale.scrollY <= 1 : scale.scrollY > 0 && scale.scrollX <= 1,
+      `${width}×${height}: the wall should scroll only along its main axis`);
+    for (const [value, ratio] of [[scale.gutter, .05], [scale.font, .49], [scale.pad, .12]]) {
+      assert.ok(Math.abs(value / scale.cell - ratio) < .001, `${width}×${height}: ${JSON.stringify(scale)}`);
     }
     assert.equal(results?.length, tiles.length, `${width}×${height}: all fixture tiles must mount; got ${results?.map(tile => tile.id).join(', ')}`);
     for (const [columns, rows] of shapes) {
@@ -115,9 +136,9 @@ try {
     for (const item of results) {
       checked++;
       const [, columns, rows] = item.id.match(/-(\d+)x(\d+)$/);
-      const gridAxis = horizontal ? item.height / Number(rows) : item.width / Number(columns);
-      const crossAxis = horizontal ? item.width / Number(columns) : item.height / Number(rows);
-      if (Math.abs(gridAxis - crossAxis) > 8 || !item.hasContent || !item.visibleControl || !item.nodesFit) failures.push({ viewport: `${width}×${height}`, ...item });
+      const expectedWidth = Number(columns) * scale.cell + (Number(columns) - 1) * scale.gutter;
+      const expectedHeight = Number(rows) * scale.cell + (Number(rows) - 1) * scale.gutter;
+      if (Math.abs(item.width - expectedWidth) > 1 || Math.abs(item.height - expectedHeight) > 1 || !item.hasContent || !item.visibleControl || !item.nodesFit) failures.push({ viewport: `${width}×${height}`, ...item });
     }
   }
   console.log(`Checked ${checked} tile shapes; ${failures.length} geometry/content failures.`);

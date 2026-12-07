@@ -17,6 +17,7 @@ export function useManifests(sources: readonly ManifestSource[], refreshKey: num
 
   useEffect(() => {
     const controller = new AbortController();
+    const pushHandlers = new Map<string, (payload: unknown) => void>();
     const cleanups = sources.map((source) => {
       let stopped = false;
       let timer = 0;
@@ -54,16 +55,9 @@ export function useManifests(sources: readonly ManifestSource[], refreshKey: num
         }
       }
 
-      // The push channel: the server sends the new snapshot as soon as the source changed.
-      // EventSource reconnects on its own; the poll below covers the gap.
-      const stream = typeof EventSource === 'undefined' ? null : new EventSource(`/api/feed/${encodeURIComponent(source.id)}/stream`);
-      stream?.addEventListener('message', (event) => {
-        try {
-          const { manifest, failed } = manifestFromEnvelope(JSON.parse((event as MessageEvent).data), source);
-          apply(manifest, failed);
-        } catch {
-          // A malformed push is not worth breaking the wall over; the poll still runs.
-        }
+      if (source.format === 'json') pushHandlers.set(source.id, (payload) => {
+        const { manifest, failed } = manifestFromEnvelope(payload, source);
+        apply(manifest, failed);
       });
 
       const sleep = (ms: number) => new Promise<void>((resolve) => { timer = window.setTimeout(resolve, ms); });
@@ -78,10 +72,30 @@ export function useManifests(sources: readonly ManifestSource[], refreshKey: num
       return () => {
         stopped = true;
         window.clearTimeout(timer);
-        stream?.close();
       };
     });
+    let stream: EventSource | undefined;
+    function syncStream() {
+      if (document.hidden) {
+        stream?.close();
+        stream = undefined;
+      } else if (!stream && pushHandlers.size && typeof EventSource !== 'undefined') {
+        stream = new EventSource('/api/feed/stream');
+        stream.onmessage = (event) => {
+          try {
+            const { id, snapshot } = JSON.parse(event.data);
+            pushHandlers.get(id)?.(snapshot);
+          } catch {
+            // A malformed push can be ignored while polling continues.
+          }
+        };
+      }
+    }
+    syncStream();
+    document.addEventListener('visibilitychange', syncStream);
     return () => {
+      document.removeEventListener('visibilitychange', syncStream);
+      stream?.close();
       controller.abort();
       cleanups.forEach((cleanup) => cleanup());
     };
