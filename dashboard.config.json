@@ -56,6 +56,24 @@
       }
     },
     {
+      "plugin": "clock",
+      "size": "square",
+      "config": {
+        "title": "北京时间",
+        "timeZone": "Asia/Shanghai"
+      }
+    },
+    {
+      "plugin": "weather",
+      "size": "square",
+      "tone": "petrol",
+      "config": {
+        "name": "上海",
+        "latitude": "31.23",
+        "longitude": "121.47"
+      }
+    },
+    {
       "plugin": "github",
       "size": "square",
       "config": {

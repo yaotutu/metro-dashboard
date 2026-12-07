@@ -57,6 +57,7 @@ export type ContentBlock =
   | { block: 'chart'; title: string; source: string; unit?: string; valueLabel?: string; latestSuffix?: string;
       points: { id: string; label: string; value: number }[] }
   | { block: 'text'; title: string; text: string; source?: string; icon?: TileIcon }
+  | { block: 'clock'; title: string; timeZone: string }
   | { block: 'routing'; title: string; source: string;
       agents: RoutingAgent[]; targets: RoutingTarget[]; hops: RoutingHop[];
       totals?: { requests: number; errors: number; rerouted: number } }
@@ -268,6 +269,17 @@ export function parseRoutingBlock(raw: Record<string, unknown>): Extract<Content
   };
 }
 
+export function parseClockBlock(raw: Record<string, unknown>): Extract<ContentBlock, { block: 'clock' }> | null {
+  const { title, timeZone } = raw;
+  if (!isString(title) || !title.trim() || !isString(timeZone) || !timeZone.trim()) return null;
+  try {
+    new Intl.DateTimeFormat('zh-CN', { timeZone });
+    return { block: 'clock', title, timeZone };
+  } catch {
+    return null;
+  }
+}
+
 function parseContent(v: unknown): ContentBlock | null {
   if (typeof v !== 'object' || v === null) return null;
   const w = v as Record<string, unknown>;
@@ -325,6 +337,8 @@ function parseContent(v: unknown): ContentBlock | null {
     }
     case 'photo':
       return parsePhotoBlock(w.title, w.images, w.cover);
+    case 'clock':
+      return parseClockBlock(w);
     case 'routing':
       return parseRoutingBlock(w);
     case 'text': {

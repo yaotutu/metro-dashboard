@@ -114,3 +114,13 @@ test('a degraded JSON feed still supplies its available tiles', async (t) => {
   assert.equal(result.manifest.refreshMs, 5_000);
   assert.deepEqual(result.manifest.tiles, [tile('available', 'visible')]);
 });
+
+test('clock feeds retain configured time zones and reject invalid ones', () => {
+  const source = { id: 'clock', format: 'json' as const };
+  const load = (timeZone: string) => payloadToManifest({
+    version: 1,
+    tiles: [{ id: 'tile', span: 'square', content: { block: 'clock', title: '时间', timeZone } }],
+  }, source);
+  assert.deepEqual(load('Asia/Shanghai').tiles[0].content, { block: 'clock', title: '时间', timeZone: 'Asia/Shanghai' });
+  assert.equal(load('Invalid/Zone').tiles.length, 0);
+});

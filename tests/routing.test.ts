@@ -150,7 +150,7 @@ test('the shipped wall registers the routing stage as its own source', () => {
   assert.deepEqual(source.plugins, ['magpie-routing']);
   assert.equal(source.mode, 'page');
   // 路由舞台排在额度墙之前——它是实时的那一块，先让人看见。
-  assert.deepEqual(config.sources.map(({ id }) => id), ['routing', 'codex-quota', 'quota', 'google-argon', 'kimi-quota', 'minimax-quota', 'github', 'photos-example']);
+  assert.deepEqual(config.sources.map(({ id }) => id), ['routing', 'codex-quota', 'quota', 'google-argon', 'kimi-quota', 'minimax-quota', 'clock', 'weather', 'github', 'photos-example']);
 });
 
 test('an agent name maps to an icon, unknown ones fall back to a terminal', () => {

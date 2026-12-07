@@ -1,6 +1,7 @@
 import dynamic from 'next/dynamic';
 import { MetroPhoto, MetroStat, WpProgress } from '@/components/metro';
 import type { ViewRegistry } from '../contracts';
+import ClockTile from './clock/ClockTile';
 import AccountCard from './meters/AccountCard';
 import NoteCard from './notes/NoteCard';
 
@@ -9,6 +10,7 @@ const TrendPanel = dynamic(() => import('./trends/TrendPanel'), {
 });
 
 export const builtInViews = {
+  clock: { className: 'clock-tile', render: (content, { span }) => <ClockTile spec={content} span={span} /> },
   meters: { className: 'account-tile', render: (content, { span, motionControl }) => <AccountCard spec={content} span={span} motionControl={motionControl} /> },
   value: {
     className: content => content.variant === 'iconic' && !content.flip ? 'stat-tile' : 'metric-tile',

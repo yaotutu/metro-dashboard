@@ -1,0 +1,24 @@
+.clock-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.clock-reading {
+  display: block;
+  font-size: var(--tile-font-value);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.clock-content[data-compact='true'] .clock-reading {
+  font-size: var(--tile-font-label);
+}
+
+.clock-date {
+  color: var(--tile-secondary);
+  font-size: var(--tile-font-meta);
+  line-height: 1.2;
+}
