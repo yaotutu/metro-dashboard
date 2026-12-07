@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import google, { googleManifest } from '../plugins/google';
 import magpie, { magpieManifest } from '../plugins/magpie';
 import { switchedOffAccounts } from '../plugins/magpie/upstream';
-import { applyTileLayout } from '../src/lib/protocol/tile-layout';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 const account = (id: string, windows: { id: string; label: string; remainingFraction: number; resetsAt?: string }[], balance?: string) => ({
   id, name: id, windows, balance,
@@ -94,29 +93,15 @@ test('Codex and Gemini have independent layout priorities and featured sizes', (
   assert.equal(summary.content.items.length, 4);
 });
 
-test('the shipped wall shows Codex, Gemini, MiniMax and Kimi with distinct hues', () => {
-  const config = resolveDashboardConfig(JSON.parse(readFileSync('dashboard.config.json', 'utf8')));
-  const quota = config.sources.find(({ id }) => id === 'quota');
-  assert.ok(quota?.tiles, 'the quota source lists its tiles');
-  const manifest = {
-    version: 1 as const,
-    tiles: [
-      ...magpieManifest([
-        account('magpie:codex', windows.slice(0, 2), '62360.22 credits'),
-        account('magpie:minimax-cn', windows),
-        account('magpie:kimi-code-cn', windows.slice(0, 2)),
-      ], null).tiles,
-      ...googleManifest([{ ...account('google:0', windows.slice(0, 2)), name: 'Gemini Models' }]).tiles,
-    ],
-  };
-  const wall = applyTileLayout(manifest, quota.tiles);
-  assert.deepEqual(wall.tiles.map(({ id }) => id), [
-    'magpie:quota:magpie:codex', 'google:quota:google:0',
-    'magpie:quota:magpie:kimi-code-cn', 'magpie:quota:magpie:minimax-cn',
+test('the shipped wall selects Magpie cards through the public plugin config', () => {
+  const { sources } = resolveDashboardConfig(JSON.parse(readFileSync('dashboard.config.json', 'utf8')));
+  assert.deepEqual(sources.filter(source => source.kind === 'plugin' && source.plugins.includes('magpie')).map(source => ({
+    id: source.id, config: source.kind === 'plugin' ? source.config : undefined, size: source.size, tone: source.tone, tiles: source.tiles,
+  })), [
+    { id: 'codex-quota', config: { modelId: 'codex/gpt-6.2-sol' }, size: 'wide', tone: 'accent', tiles: undefined },
+    { id: 'kimi-quota', config: { accountId: 'kimi-code-cn' }, size: 'square', tone: 'orange', tiles: undefined },
+    { id: 'minimax-quota', config: { accountId: 'minimax-cn' }, size: 'wide', tone: 'violet', tiles: undefined },
   ]);
-  const hues = wall.tiles.map(({ tone }) => tone);
-  assert.equal(new Set(hues).size, hues.length, `every tile keeps its own hue: ${hues.join(', ')}`);
-  assert.deepEqual(wall.tiles.map(({ span }) => [span.columns, span.rows]), [[4, 2], [2, 2], [2, 2], [4, 2]]);
 });
 
 test('Magpie usage becomes a value tile, a cluster and an extra-wide chart', () => {

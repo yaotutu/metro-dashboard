@@ -42,6 +42,28 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
       {showUsed ? source && <span className="tile-caption-meta" title={source}>{source}</span> : badge}
     </footer>
   );
+  const groups = spec.groups ?? [];
+  const visibleGroups = groups.slice(0, dimensions.columns >= 3 ? 2 : 1);
+  const groupedFace = (reset: boolean) => <>
+    {showUsed && badge}
+    <div className="account-group-body">
+      <div className="account-groups" data-columns={visibleGroups.length}>
+        {visibleGroups.map(group => {
+          const readings = spec.items.filter(item => item.groupId === group.id).slice(0, dimensions.rows > 1 ? 2 : 1);
+          return <section key={group.id} className="account-group">
+            <h3>{group.label}</h3>
+            <dl>{readings.map(item => <div key={item.id}>
+              <dt title={item.label}>{item.label}</dt>
+              <dd><LiveValue value={reset ? until(item.resetsAt) ?? '—' : `${Math.round(item.value * 1000) / 10}%`} /></dd>
+            </div>)}</dl>
+            {!reset && group.detail && <p title={group.detail}>{group.detail}</p>}
+          </section>;
+        })}
+      </div>
+      {showUsed && <p className="account-group-meta">{[reset ? '额度重置' : note, groups.length > visibleGroups.length ? `另有 ${groups.length - visibleGroups.length} 个账号` : undefined].filter(Boolean).join(' · ')}</p>}
+    </div>
+    {caption}
+  </>;
   const face = (
     <>
       {showUsed && badge}
@@ -65,7 +87,7 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
             </span>
           </p>
         )}
-        {!count && note && <p className="account-note" title={note}>{note}</p>}
+        {note && <p className="account-note" title={note}>{note}</p>}
       </div>
       {caption}
     </>
@@ -74,6 +96,7 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
   // The moving faces are hidden from assistive tech, so the description carries everything they show.
   const summary = [
     ...(note ? [note] : []),
+    ...groups.map(group => [group.label, group.detail].filter(Boolean).join('：')),
     ...spec.items.map((item) => `${item.label} 剩余 ${Math.round(item.value * 100)}%`),
     ...(spec.balance ? [`余额 ${spec.balance}`] : []),
     ...resets.map(({ label, at }) => `${label} 重置 ${at}`),
@@ -81,8 +104,8 @@ export default function AccountCard({ spec, span, motionControl }: { spec: Meter
 
   return (
     <article className="tile-view account-content" data-brief={!showUsed} data-narrow={dimensions.columns === 1} aria-label={`${[title, source].filter(Boolean).join(' · ')}${lowCount ? `，${lowCount} 项余量低` : ''}`}>
-      <FlipFaces fullTile className="account-flip" description={summary} front={face}
-        back={visibleResets.length ? (
+      <FlipFaces fullTile className="account-flip" description={summary} front={groups.length ? groupedFace(false) : face}
+        back={groups.length ? (resets.length ? groupedFace(true) : undefined) : visibleResets.length ? (
           <>
             <div className="account-reset">
               {showUsed && <h3>额度重置</h3>}

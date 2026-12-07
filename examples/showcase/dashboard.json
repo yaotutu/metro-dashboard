@@ -1,4 +1,77 @@
 {
   "title": "Metro Studio · 演示模式",
-  "sources": [{ "plugin": "showcase", "mode": "page" }]
+  "sources": [
+    {
+      "app": "routing",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "wide",
+      "config": {
+        "scene": "routing"
+      }
+    },
+    {
+      "app": "photos",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "wide",
+      "config": {
+        "scene": "photos"
+      }
+    },
+    {
+      "app": "traffic",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "square",
+      "config": {
+        "scene": "traffic"
+      }
+    },
+    {
+      "app": "metrics",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "square",
+      "config": {
+        "scene": "metrics"
+      }
+    },
+    {
+      "app": "trend",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "wide",
+      "config": {
+        "scene": "trend"
+      }
+    },
+    {
+      "app": "gallery",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "wide",
+      "config": {
+        "scene": "gallery"
+      }
+    },
+    {
+      "app": "capacity",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "square",
+      "config": {
+        "scene": "capacity"
+      }
+    },
+    {
+      "app": "status",
+      "plugin": "showcase",
+      "mode": "page",
+      "size": "square",
+      "config": {
+        "scene": "status"
+      }
+    }
+  ]
 }

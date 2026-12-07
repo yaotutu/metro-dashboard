@@ -2,7 +2,7 @@
 
 ## 先跑起来
 
-在项目根目录按 [README](../README.md#运行) 启动看板。本机打开 `http://localhost:17342`，手机或平板打开 `http://<看板主机的局域网 IP>:17342`。默认配置显示 Codex、Gemini Models、Gemini 4 Argon 和照片。
+在项目根目录按 [README](./getting-started.md) 启动看板。本机打开 `http://localhost:17342`，手机或平板打开 `http://<看板主机的局域网 IP>:17342`。默认业务配置包含 Magpie 路由、额度、GitHub Stars 和照片；部分来源需要上游凭证。
 
 竖屏上下滚动，横屏左右滚动。长按磁贴进入编辑，可以拖动或通过底栏调整大小。鼠标也可以右键进入编辑。横竖屏排列分别保存在浏览器中。「恢复默认排列」清除当前浏览器的排列和尺寸覆盖。
 
@@ -12,7 +12,6 @@
 | --- | --- |
 | 已有服务，能够通过 HTTP 返回磁贴 JSON | 在 `dashboard.config.json` 的 `sources` 加一条 `url`，看板服务定期读取 |
 | 上游返回业务原始数据、需要认证、需要聚合多个请求，或只提供本机文件 | 在 `plugins/<id>/index.ts` 写采集插件，在 `sources` 用 `plugin` 启用 |
-| 想把几个已有插件合成一个看板来源 | 用 `plugins` 列出插件 ID，给这一组设置稳定的 `app` |
 | 外部系统想主动推送（事件驱动、无 HTTP 服务端） | 走推送磁砖：项目内占好槽位，外部用 `POST /api/push/<id>` 写入，见路线 C |
 
 插件和 HTTP 源都支持以下两种数据格式。
@@ -20,11 +19,11 @@
 - **App payload（默认推荐）**。业务方提供 `id`、`template` 和 `data`，看板用现有模板处理样式、动效和不同尺寸下的内容。
 - **Metro Manifest v1**。由数据源声明每块磁贴的尺寸、色相、可选尺寸和内容块。适合需要自定义整墙或单块磁贴展示的来源。看板仍负责网格排列、渲染和交互。
 
-数据由看板服务主动读取。HTTP 源返回 JSON 响应体，插件从 `collect()` 返回对象。例外是推送磁砖：项目内先占好槽位，外部系统用 `POST /api/push/<id>` 写入，见路线 C。`/api/feed/<id>` 是给浏览器读快照的 `GET` 接口，不接收业务写入。看板配置和上游 URL 只需在部署时登记，业务值放在 JSON 里。
+数据由看板服务主动读取。HTTP 源返回 JSON 响应体，插件从 `collectTile()` 返回单块内容。例外是推送磁砖：项目内先占好槽位，外部系统用 `POST /api/push/<id>` 写入，见路线 C。`/api/feed/<id>` 是给浏览器读快照的 `GET` 接口，不接收业务写入。看板配置和上游 URL 只需在部署时登记，业务值放在 JSON 里。
 
 ## 路线 A：接一个 HTTP JSON 源
 
-先用仓库自带的示例试通。保留已有条目，把下面的对象加到 `sources` 数组末尾。 [dashboard.config.json](../dashboard.config.json)
+先用仓库自带的示例试通。保留已有条目，把下面的对象加到 `sources` 数组末尾。 [dashboard.config.json](https://github.com/yaotutu/metro-dashboard/blob/main/dashboard.config.json)
 
 ```json
 {
@@ -35,7 +34,7 @@
 }
 ```
 
-刷新看板，应看到追加的 **NAS 存储** 和 **CPU 温度** 两块磁贴。示例文件也能直接通过 `http://localhost:17342/examples/nas-app.json` 查看。 [完整示例 JSON](../public/examples/nas-app.json)
+刷新看板，应看到追加的 **NAS 存储** 和 **CPU 温度** 两块磁贴。示例文件也能直接通过 `http://localhost:17342/examples/nas-app.json` 查看。 [完整示例 JSON](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/nas-app.json)
 
 接入真实服务时，将 `url` 换成看板主机能访问的 HTTP 地址，例如 `http://127.0.0.1:8080/tiles.json`。让该地址通过 `GET` 返回下面这样的 JSON。保留同一个 `app` 和磁贴 `id`，浏览器就能沿用之前的排列。
 
@@ -68,20 +67,18 @@
 在 `plugins/nas/index.ts` 写入下面的最小例子。目录名使用小写字母、数字和连字符，以字母开头。
 
 ```ts
-import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 
-export default {
-  async collect() {
+export default defineCollectionPlugin({
+  metadata: { id: 'nas', title: 'NAS', description: 'Show NAS storage.', kind: 'integration' },
+  async collectTile() {
     return {
-      tiles: [{
-        id: 'storage',
-        template: 'gauge',
-        title: 'NAS 存储',
-        data: { items: [{ id: 'pool', label: '存储池', value: 0.62, lowAt: 0.2 }] },
-      }],
+      template: 'gauge',
+      title: 'NAS 存储',
+      data: { items: [{ id: 'pool', label: '存储池', value: 0.62, lowAt: 0.2 }] },
     };
   },
-} satisfies CollectionPlugin;
+});
 ```
 
 在 `sources` 增加下列配置。如果已经按路线 A 注册了同名 `nas`，替换那条配置。
@@ -92,22 +89,12 @@ export default {
 
 生产模式先停止旧实例，再用 `pnpm build` 和 `pnpm start` 启动。开发模式重启 `pnpm dev`。两种流程都会自动生成插件注册表。
 
-验证示例磁贴后，把示例读数换成真实上游数据。把请求、认证和字段转换留在插件目录，向上游请求传递 `collect({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](../src/lib/protocol/collection-plugin.ts) · [Magpie 示例](../plugins/magpie/) · [Google 示例](../plugins/google/)
+验证示例磁贴后，把示例读数换成真实上游数据。用 `defineCollectionPlugin` 声明插件 ID、元数据及可用参数，把请求、认证和字段转换留在插件目录，向上游请求传递 `collectTile({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/collection-plugin.ts) · [Magpie 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/magpie/) · [Google 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/google/)
 
-需要组合多个插件时可写 `{ "app": "quota", "plugins": ["magpie", "google"], "mode": "page" }`，组内磁贴 ID 要彼此不同。
 
 上游会推数据时（例如 SSE、WebSocket），插件再实现 `subscribe(notify)`：上游一有动静就调 `notify`，看板马上重读并把新快照推给墙上的浏览器，磁砖不用等下一次轮询。返回的函数负责断连接和停定时器。
 
-```ts
-export default {
-  async collect() { return { tiles: [] }; },
-  subscribe(notify) {
-    const source = new EventSource('https://upstream.example/events');
-    source.onmessage = () => notify();
-    return () => source.close();
-  },
-} satisfies CollectionPlugin;
-```
+
 
 ## 路线 C：推送磁砖（外部主动写入）
 
@@ -170,7 +157,7 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 | `note` | 公告或状态文字 | `text` 是字符串，可选 `source` |
 | `photo` | 单图或轮播 | `images` 为 `{ src, alt? }` 数组，最多九张不同图片。`src` 须为看板的 `/photos/` 路径，可选小砖封面 `cover` |
 
-`gauge` 和 `stats` 在小尺寸下优先显示数组靠前的条目。默认刷新周期是 60 秒，业务可通过顶层 `refreshMs` 指定 5,000 到 3,600,000 毫秒之间的周期。单个来源最多 60 块磁贴。 [模板选择指南](../.claude/skills/metro-tiles/SKILL.md) · [照片示例](../public/examples/photo-app.json)
+`gauge` 和 `stats` 在小尺寸下优先显示数组靠前的条目。默认刷新周期是 60 秒，业务可通过顶层 `refreshMs` 指定 5,000 到 3,600,000 毫秒之间的周期。单个来源最多 60 块磁贴。 [模板选择指南](https://github.com/yaotutu/metro-dashboard/blob/main/.claude/skills/metro-tiles/SKILL.md) · [照片示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/photo-app.json)
 
 高级来源可以用下面的 **Manifest v1**。它同样通过路线 A 或 B 接入。每块提供 `id`、`span` 和 `content`，可选 `tone` 和 `sizeOptions`。示例里的两种尺寸会出现在调整大小菜单里。
 
@@ -192,9 +179,9 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 }
 ```
 
-完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo` 和 `routing`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](../src/lib/protocol/manifest.ts) · [模块示例](../public/examples/hello-manifest.js)
+完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo` 和 `routing`。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) · [模块示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/hello-manifest.js)
 
-`routing` 是给平台内部用的**路由舞台**：左边一列 agent，中间 Magpie，右边一列它选中的模型，新的一次路由就有一只鸟飞过去再飞回来。字段为 `agents: [{ id, name }]`、`targets: [{ id, name, provider }]` 和 `hops: [{ id, seq?, agent, target, status, ms, at }]`；`hops` 里 `seq` 递增，浏览器据此判断哪几次是新的、该放鸟。可选 `totals: { requests, errors, rerouted }`。节点由数据源决定存活：还在活跃期里的才留在墙上，退场的会先淡出再消失。这块砖只画舞台，不显示文字说明（`title`、`source`、`totals` 仍会随数据传过去，留给以后用）。样式和其它磁贴共用一套：磁贴底色用 `tone`，字号用 `--tile-font-*`。左列的 agent 画成一个图标：平台按 agent 的 id（认不出再按显示名）查一张名字→图标的表，认不出来的给通用终端图标；图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型名同样由平台按厂商行缩短（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），完整型号留在悬停提示里。模型名过长按列宽缩字号而不省略。目前只有 `magpie-routing` 插件用它，见 [插件说明](../plugins/magpie-routing/README.md)。
+`routing` 是给平台内部用的**路由舞台**：左边一列 agent，中间 Magpie，右边一列它选中的模型，新的一次路由就有一只鸟飞过去再飞回来。字段为 `agents: [{ id, name }]`、`targets: [{ id, name, provider }]` 和 `hops: [{ id, seq?, agent, target, status, ms, at }]`；`hops` 里 `seq` 递增，浏览器据此判断哪几次是新的、该放鸟。可选 `totals: { requests, errors, rerouted }`。节点由数据源决定存活：还在活跃期里的才留在墙上，退场的会先淡出再消失。这块砖只画舞台，不显示文字说明（`title`、`source`、`totals` 仍会随数据传过去，留给以后用）。样式和其它磁贴共用一套：磁贴底色用 `tone`，字号用 `--tile-font-*`。左列的 agent 画成一个图标：平台按 agent 的 id（认不出再按显示名）查一张名字→图标的表，认不出来的给通用终端图标；图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型名同样由平台按厂商行缩短（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），完整型号留在悬停提示里。模型名过长按列宽缩字号而不省略。目前只有 `magpie-routing` 插件用它，见 [插件说明](https://github.com/yaotutu/metro-dashboard/blob/main/plugins/magpie-routing/README.md)。
 
 ### 给磁贴加通知
 
@@ -220,6 +207,7 @@ App payload 和 Manifest 都可以在单块磁贴上添加可选的 `notificatio
 | `mode` | `page` 的来源按配置顺序组成墙的基底，`tile` 的来源随后追加。默认 `tile`。只保留一个来源即可显示单一来源的整墙，`"sources": []` 则显示空墙 |
 | `name`、`tone`、`size` | App payload 的显示名、色相和默认尺寸预设。页面标题由配置顶层 `title` 决定 |
 | `tiles` | 可选的磁贴清单。按数组顺序显示匹配到的磁贴，省略时显示全部，空数组隐藏该来源的全部磁贴 |
+| `plugin` | 每条插件声明固定一块磁贴。插件只返回内容，磁贴 ID、尺寸和数量由系统管理；`tiles` 仅用于 URL 数据源。 |
 | `tiles[].span` | 覆盖单块磁贴的默认尺寸，可用 `small`、`square`、`wide`、`tall`、`large`、`xl`，也可写 `{ "columns": 3, "rows": 2 }` |
 
 下面的 `tiles` 清单会只展示 NAS 的存储池，并将默认尺寸设为 4×2。把这个字段加到 NAS 的来源配置里。
@@ -243,7 +231,7 @@ curl -fsS http://127.0.0.1:17342/api/sources
 curl -sSi http://127.0.0.1:17342/api/feed/nas
 ```
 
-1. **源列表没有 ID**。检查 `sources` 是否是合法 JSON，是否只选了 `url`、`plugin`、`plugins` 中的一项，源 ID 是否重复。
+1. **源列表没有 ID**。检查 `sources` 是否是合法 JSON，是否只选了 `url`、`plugin` 中的一项，源 ID 是否重复。
 2. **快照 503、为空或 `degraded: true`**。检查看板主机能否访问 URL，或插件是否已经构建、凭证是否可用。`degraded: true` 表示有来源读取失败或仍无可用快照，返回内容可能含上次成功的数据。`fetchedAt` 是快照时间，分组来源使用可用插件快照中的最早时间。
 3. **快照有数据，墙上没有磁贴**。核对 `tiles` 清单和源 ID，检查 `payload` 中 App payload 的 `template`/`data` 或 Manifest 的 `version`/`span`/`content`。字段或类型不合法的磁贴会被跳过。对于 `.js`、`.mjs` 源，检查 `/api/module/<id>` 和浏览器控制台。
 4. **读数或外观和预期不同**。先比原始 JSON 与快照的值和单位，再比页面。例如 `gauge` 的大号读数是剩余百分比，`stat` 的值按字符串展示。已打开的页面按数据周期刷新，服务端还会短期缓存同一份数据。尺寸或位置不符时，也检查当前屏幕方向和本地排列覆盖。

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tileSizes } from '../src/components/metro/types';
-import { meterPresentation } from '../src/components/panels/meter-presentation';
+import { meterPresentation } from '../src/components/tile-views/built-in/meters/meter-presentation';
 import { parseManifest } from '../src/lib/protocol/manifest';
 import { appPayloadToManifest } from '../src/lib/protocol/templates';
 

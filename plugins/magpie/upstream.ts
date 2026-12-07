@@ -21,6 +21,7 @@ interface MagpieWindow {
 }
 
 interface MagpieQuotaEntry {
+  user?: string;
   provider?: string;
   name?: string;
   balance?: string;
@@ -40,6 +41,8 @@ interface MagpieUsage {
 
 /** One row of the account roster: which providers exist, and whether they are switched on. */
 interface MagpieAccountEntry {
+  id?: string;
+  user?: string;
   provider?: string;
   providerName?: string;
   on?: boolean;
@@ -156,4 +159,48 @@ export async function readMagpie(signal: AbortSignal) {
     throw new Error('Magpie did not return usable quota or usage data');
   }
   return { accounts, usage };
+}
+
+export async function readMagpieSelection(selection: { modelId?: string; accountId?: string }, signal: AbortSignal) {
+  const { modelId, accountId } = selection;
+  type Result = { accountId?: string; error?: string; account: QuotaAccount | null };
+  const fail = (error: string): Result[] => [{ error, account: null }];
+  const [catalog, roster, quotas] = await Promise.all([
+    modelId ? getJson<{ data?: { id?: string; owned_by?: string }[] }>('/v1/models', signal) : null,
+    getJson<{ data?: MagpieAccountEntry[] }>('/v1/magpie/accounts', signal),
+    getJson<{ data?: MagpieQuotaEntry[] }>('/v1/magpie/quotas', signal),
+  ]);
+  if (!Array.isArray(roster?.data) || !Array.isArray(quotas?.data) || (modelId && !Array.isArray(catalog?.data))) {
+    throw new Error('Magpie did not return the requested directory or quota list');
+  }
+  let provider: string | undefined;
+  if (modelId) {
+    const model = catalog?.data?.find(entry => entry.id === modelId);
+    if (!model) return fail('Magpie 模型目录中没有此 ID');
+    provider = modelId.split('/')[0];
+    if (!modelId.includes('/') || provider !== model.owned_by) return fail('此模型没有可确认的额度账号');
+  }
+  const accounts = roster.data;
+  const quotaRows = quotas.data;
+  const exact = roster.data.filter(entry => entry.id === accountId && accountId !== undefined);
+  const candidates = accountId
+    ? (exact.length ? exact : roster.data.filter(entry => entry.provider === accountId))
+    : roster.data.filter(entry => entry.provider === provider);
+  if (!candidates.length) return fail(accountId ? 'Magpie 账号列表中没有此 ID' : '此模型没有可用的额度账号');
+  if (accountId && candidates.length !== 1) return fail(`有 ${candidates.length} 个候选额度账号，请填写唯一 accountId`);
+  return candidates.map((selected): Result => {
+    const failure = (error: string): Result => ({ accountId: selected.id, error, account: null });
+    if (!selected.provider || (provider && selected.provider !== provider)) return failure('所选账号不属于此模型的提供方');
+    if (selected.on === false) return failure('账号已停用');
+    const siblings = accounts.filter(entry => entry.provider === selected.provider);
+    const rows = quotaRows.filter(entry => entry.provider === selected.provider);
+    // Magpie does not put account IDs on quota rows. Join by a unique provider/user pair,
+    // or by provider only when both sides contain exactly one row and users do not conflict.
+    const user = selected.user?.trim();
+    const matches = user && siblings.filter(entry => entry.user?.trim() === user).length === 1
+      ? rows.filter(entry => entry.user?.trim() === user) : [];
+    const sole = siblings.length === 1 && rows.length === 1 && (!user || !rows[0].user?.trim() || rows[0].user.trim() === user);
+    if (matches.length !== 1 && !sole) return failure('无法将所选账号唯一关联到额度记录');
+    return { accountId: selected.id, account: toAccount(matches.length === 1 ? matches[0] : rows[0], 0) };
+  });
 }

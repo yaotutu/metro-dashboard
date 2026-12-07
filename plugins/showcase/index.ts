@@ -1,4 +1,4 @@
-import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 import type { MetroManifest, TileSpec } from '../../src/lib/protocol/manifest';
 import { templateSizeOptions } from '../../src/lib/protocol/templates';
 
@@ -62,11 +62,20 @@ export function showcaseManifest(now: number, language: 'zh' | 'en' = 'zh'): Met
   };
 }
 
-export default {
+export default defineCollectionPlugin({
+  metadata: {
+    id: 'showcase', title: 'Showcase', description: 'Display animated tiles driven by simulated data.', kind: 'demo', config: { scene: { description: 'Select the content for this tile.', required: true } }, environment: ['SHOWCASE_LANGUAGE'],
+  },
   cacheMs: 0,
+  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+    const manifest = await this.collect();
+    const tile = manifest.tiles.find(entry => entry.id === context.config?.scene);
+    if (!tile) return { content: { block: 'text', title: 'showcase', text: '暂时没有此项内容' } };
+    return { content: asSingleTileContent(tile.content), notification: tile.notification, refreshMs: 5000 };
+  },
   async collect() { return showcaseManifest(Date.now(), process.env.SHOWCASE_LANGUAGE === 'en' ? 'en' : 'zh'); },
   subscribe(notify) {
     const interval = setInterval(notify, beat);
     return () => clearInterval(interval);
   },
-} satisfies CollectionPlugin;
+});

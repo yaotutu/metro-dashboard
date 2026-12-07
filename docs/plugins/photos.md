@@ -1,0 +1,15 @@
+# 照片
+
+展示随项目附带的照片集，无需账号或网络。
+
+## 配置
+
+在 `dashboard.config.json` 的 `sources` 中添加：
+
+```json
+{ "plugin": "photos", "size": "square" }
+```
+
+## 使用条件
+
+该插件读取 `public/examples/photo-app.json`。换自己的图时，把图片放入 `public/photos/` 并修改示例 JSON；如果需要独立维护多组照片，也可以走 HTTP JSON 来源并使用 `photo` 模板。

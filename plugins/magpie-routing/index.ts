@@ -1,5 +1,5 @@
 import { tileSizes } from '../../src/components/metro/types';
-import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 import type { MetroManifest } from '../../src/lib/protocol/manifest';
 import { templateSizeOptions } from '../../src/lib/protocol/templates';
 import { openRouteStream, readRouting, readTrace, type RoutingTrace } from './upstream';
@@ -43,11 +43,19 @@ export function magpieRoutingManifest(trace: RoutingTrace): MetroManifest {
   };
 }
 
-export default {
+export default defineCollectionPlugin({
+  metadata: {
+    id: 'magpie-routing', title: 'Magpie Routing', description: 'Stream agent-to-model routing activity.', kind: 'integration', environment: ['MAGPIE_URL'],
+  },
   // 不缓存：浏览器问一次就取一次 trace。磁贴是"此刻"的画面，
   // 缓存一秒就慢一秒——磁砖上的鸟比 Magpie 自己的页面晚到，看着像另一台机器。
   cacheMs: 0,
   timeoutMs: 12_000,
+  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+    const tile = (await this.collect(context)).tiles[0];
+    if (!tile) return { content: { block: 'text', title: 'magpie-routing', text: '暂时没有此项内容' } };
+    return { content: asSingleTileContent(tile.content), notification: tile.notification, refreshMs: 5000 };
+  },
   async collect({ signal }) {
     return magpieRoutingManifest(await readRouting(signal));
   },
@@ -120,4 +128,4 @@ export default {
       controller.abort();
     };
   },
-} satisfies CollectionPlugin;
+});

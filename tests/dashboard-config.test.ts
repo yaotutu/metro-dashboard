@@ -6,7 +6,7 @@ import { resolveDashboardConfig, resolveSourceUrl } from '../src/lib/server/dash
 const COLLECTOR_URL = 'http://legacy-source.test/manifest';
 
 test('a missing or malformed config falls back to the previous valid wall', () => {
-  const lastGood = resolveDashboardConfig({ sources: [{ app: 'quota', plugins: ['magpie', 'google'], mode: 'page' }] });
+  const lastGood = resolveDashboardConfig({ sources: [{ app: 'quota', plugin: 'magpie', mode: 'page' }] });
   for (const bad of [null, 'x', 42, {}, { sources: 'nope' }, { sources: [{}] }]) {
     assert.equal(resolveDashboardConfig(bad, lastGood), lastGood);
   }
@@ -50,18 +50,17 @@ test('entries resolve mode, id and format; unmarked entries are additive bricks'
   assert.notEqual(config.sources[1].id, config.sources[2].id);
 });
 
-test('plugin sources can be enabled alone or grouped under the original source ID', () => {
+test('plugin declarations are single-tile with no opt-in or escape hatch', () => {
   const config = resolveDashboardConfig({ sources: [
     { plugin: 'photos' },
-    { app: 'quota', mode: 'page', plugins: ['magpie', 'google', 'magpie'] },
+    { app: 'another-photo', plugin: 'photos' },
+    { app: 'quota', mode: 'page', plugins: ['magpie', 'google'] },
+    { app: 'switch', plugin: 'magpie', tile: true },
+    { app: 'multi', plugin: 'magpie', tiles: [{ id: 'one' }] },
     { app: 'mixed', plugin: 'bad', url: '/bad' },
     { app: 'traversal', plugin: '../bad' },
-    { plugins: ['anonymous-group'] },
-    { app: 'duplicate', plugin: 'photos' },
   ] });
-  assert.deepEqual(config.sources.map(({ id, format, plugins }) => [id, format, plugins]), [
-    ['quota', 'json', ['magpie', 'google']], ['photos', 'json', ['photos']],
-  ]);
+  assert.deepEqual(config.sources.map(source => source.id), ['photos', 'another-photo']);
 });
 
 test('config floods are capped', () => {

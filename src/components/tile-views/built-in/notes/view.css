@@ -1,0 +1,52 @@
+.notice-content { display: flex; flex-direction: column; gap: 4px; }
+.notice-heading { --glyph-size: var(--tile-glyph-supporting); display: flex; flex: none; align-items: center; gap: 6px; }
+.notice-heading .tile-caption, .notice-source { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notice-content[data-title-only='true'] { justify-content: end; }
+.notice-content[data-title-only='true'] .tile-caption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+/* The short strip reads left to right; tall notes spend space on text, not chrome. */
+.notice-content[data-flow='strip'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--tile-pad);
+}
+.notice-content[data-flow='tall'] .notice-heading .tile-caption { white-space: normal; }
+.notice-open { display: inline; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+.notice-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(16px, 4vw, 32px);
+  color: var(--ink);
+  background: var(--canvas);
+  border: 1px solid var(--muted);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.notice-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.notice-dialog h2 { font-size: 1.25rem; margin: 0 0 12px; }
+.notice-dialog p { white-space: pre-wrap; }
+.notice-dialog form { margin-block-start: 16px; }
+.notice-dialog button { border: 1px solid currentColor; padding: 6px 14px; cursor: pointer; }
+.notice-copy {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  min-height: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: max(11px, var(--tile-font-label));
+  line-height: 1.22;
+  white-space: pre-line;
+}
+.notice-copy[data-rows='1'] { -webkit-line-clamp: 1; }
+.notice-copy[data-rows='2'] { -webkit-line-clamp: 3; }
+.notice-content[data-flow='tall'] .notice-copy { -webkit-line-clamp: unset; }
+.notice-source { flex: none; margin-block-start: auto; font-size: var(--tile-font-meta); color: var(--tile-secondary); }

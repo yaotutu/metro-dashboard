@@ -7,7 +7,7 @@ type SourceMode = 'page' | 'tile';
 
 type SourceInput =
   | { kind: 'url'; url: string; plugins?: undefined; format: 'json' | 'js' }
-  | { kind: 'plugin'; url?: undefined; plugins: readonly string[]; format: 'json' };
+  | { kind: 'plugin'; url?: undefined; plugins: readonly string[]; format: 'json'; config?: Readonly<Record<string, unknown>> };
 
 /** The server's resolved source config. Only public fields reach /api/sources. */
 export type ConfigSource = SourceInput & SourcePresentation & {
@@ -49,16 +49,16 @@ function idForUrl(url: string): string {
   return `ext${hash.toString(36)}`;
 }
 
-function resolveInput({ url, plugin, plugins }: Record<string, unknown>): SourceInput | null {
-  if (plugin === undefined && plugins === undefined) {
+function resolveInput({ url, plugin, plugins, config, tile, tiles }: Record<string, unknown>): SourceInput | null {
+  if (tile !== undefined || plugins !== undefined || (plugin !== undefined && tiles !== undefined)) return null;
+  if (config !== undefined && (typeof plugin !== 'string' || typeof config !== 'object' || config === null || Array.isArray(config))) return null;
+  if (plugin === undefined) {
     if (!isSourceUrl(url)) return null;
     const format = /\.(js|mjs)$/.test(resolveSourceUrl(url).pathname) ? 'js' : 'json';
     return { kind: 'url', url, format };
   }
-  if (url !== undefined || (plugin !== undefined && plugins !== undefined)) return null;
-  const ids = plugins === undefined ? [plugin] : plugins;
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_SOURCES || !ids.every(isPluginId)) return null;
-  return { kind: 'plugin', plugins: [...new Set(ids)], format: 'json' };
+  if (url !== undefined || !isPluginId(plugin)) return null;
+  return { kind: 'plugin', plugins: [plugin], format: 'json', ...(config === undefined ? {} : { config: config as Record<string, unknown> }) };
 }
 
 /**
@@ -78,16 +78,16 @@ export function resolveDashboardConfig(raw: unknown, fallback = EMPTY_CONFIG): D
   for (const entry of w.sources) {
     if (typeof entry !== 'object' || entry === null) continue;
     const source = entry as Record<string, unknown>;
-    const { app, mode, plugins } = source;
+    const { app, mode } = source;
     const input = resolveInput(source);
     if (!input) continue;
     // Keep a group's layout stable when its membership changes.
-    if (app === undefined ? plugins !== undefined : !isAppId(app)) continue;
+    if (app !== undefined && !isAppId(app)) continue;
     const id = typeof app === 'string' ? app : input.kind === 'url' ? idForUrl(input.url) : input.plugins[0];
-    const inputKey = input.kind === 'url' ? input.url : `plugins:${input.plugins.join(',')}`;
-    if (seenIds.has(id) || seenInputs.has(inputKey)) continue;
+    const inputKey = input.kind === 'url' ? input.url : `plugins:${input.plugins.join(',')}:${JSON.stringify(input.config) ?? ''}`;
+    if (seenIds.has(id) || (input.kind === 'url' && seenInputs.has(inputKey))) continue;
     seenIds.add(id);
-    seenInputs.add(inputKey);
+    if (input.kind === 'url') seenInputs.add(inputKey);
     sources.push({ ...input, ...parseSourcePresentation(source), id, mode: mode === 'page' ? 'page' : 'tile' });
     if (sources.length >= MAX_SOURCES) break;
   }

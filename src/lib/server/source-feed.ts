@@ -55,7 +55,7 @@ export async function getSourceSnapshot(id: string, format: ConfigSource['format
   }
   const source = sources.find((entry) => entry.id === id && entry.format === format);
   if (!source) return null;
-  if (source.kind === 'plugin') return getPluginSnapshot(source.plugins, source);
+  if (source.kind === 'plugin') return getPluginSnapshot(source.plugins, source, source.config, source.id, true);
 
   const entry = urlEntries.get(id) ?? { url: source.url, snapshot: null, expiresAt: 0 };
   urlEntries.set(id, entry);
@@ -74,6 +74,6 @@ export function subscribeSource(sourceId: string, listener: () => void): () => v
   const { sources } = readDashboardConfig();
   const source = sources.find((entry) => entry.id === sourceId && entry.format === 'json');
   if (!source || source.kind !== 'plugin') return () => {};
-  const offs = source.plugins.map((pluginId) => subscribePlugin(pluginId, listener));
+  const offs = source.plugins.map((pluginId) => subscribePlugin(pluginId, listener, source.config, source.id, true));
   return () => { for (const off of offs) off(); };
 }

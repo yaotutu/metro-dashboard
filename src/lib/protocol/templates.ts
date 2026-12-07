@@ -143,7 +143,7 @@ function contentFor(tile: AppTile, policy: AppPolicy): ContentBlock | null {
     case 'gauge':
       return parseMetersBlock({
         title: fallbackTitle ?? '未命名', source: policy.name ?? '应用',
-        items: d.items, balance: d.balance, icon: tile.icon ?? 'gauge',
+        items: d.items, groups: d.groups, balance: d.balance, note: d.note, icon: tile.icon ?? 'gauge',
       }, true);
     case 'stat': {
       if (!isString(d.value)) return null;

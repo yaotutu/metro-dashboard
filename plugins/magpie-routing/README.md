@@ -10,6 +10,6 @@
 
 插件输出 Metro Manifest v1 的 `routing` 内容块，刷新周期 5 秒（协议下限），缓存也是 5 秒。首屏只画线不撒鸟，等真的有新路由才飞。这块砖只画舞台，不显示文字说明——`title`、`source` 和 `totals` 仍然随数据传过去，但磁贴上不显示。
 
-外观和其它磁贴走同一套：磁贴用 `magenta` 色相，白字，`--tile-font-*` 和 `--tile-glyph-*` 这些字号令牌。左列的 agent 不写长名字，画成一个图标：平台带一张名字→图标的表，按 agent 的 id 认（认不出再按显示名），`claude` 是 Anthropic 的星芒，`kimi` 是 Moonshot 的月亮，`node` 是 Node.js 的六边形，`agy` 是火箭，`magpie` 是喜鹊；不认识的 agent 给通用终端图标。图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型是常规字重加一行厂商小字。模型名是给机器看的，墙上读不完：平台按厂商行去掉重复的那段，短横线换成空格（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），家族名按约定写法（`gpt` → `GPT`）。要写死某个型号的短名，在 `src/components/panels/modelLabels.ts` 的 `MODEL_LABELS` 里加一行。中间是 Magpie 的字形加一行 `Magpie` 标签。每个节点边上有一道彩条，标的是这条线归哪个 agent——图标和彩条同色，右列的彩条跟着最后使用它的 agent 走。agent 多了图标自动收小，四个也排得下；名字太长时按列宽缩字号，不留省略号。
+外观和其它磁贴走同一套：磁贴用 `magenta` 色相，白字，`--tile-font-*` 和 `--tile-glyph-*` 这些字号令牌。左列的 agent 不写长名字，画成一个图标：平台带一张名字→图标的表，按 agent 的 id 认（认不出再按显示名），`claude` 是 Anthropic 的星芒，`kimi` 是 Moonshot 的月亮，`node` 是 Node.js 的六边形，`agy` 是火箭，`magpie` 是喜鹊；不认识的 agent 给通用终端图标。图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型是常规字重加一行厂商小字。模型名是给机器看的，墙上读不完：平台按厂商行去掉重复的那段，短横线换成空格（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），家族名按约定写法（`gpt` → `GPT`）。要写死某个型号的短名，在 `src/components/tile-views/custom/magpie-routing/modelLabels.ts` 的 `MODEL_LABELS` 里加一行。中间是 Magpie 的字形加一行 `Magpie` 标签。每个节点边上有一道彩条，标的是这条线归哪个 agent——图标和彩条同色，右列的彩条跟着最后使用它的 agent 走。agent 多了图标自动收小，四个也排得下；名字太长时按列宽缩字号，不留省略号。
 
 由 `dashboard.config.json` 的 `routing` 源启用。独立显示时也可写 `{ "plugin": "magpie-routing" }`；保留 `routing` 的 `app` 时，既有布局键继续有效。

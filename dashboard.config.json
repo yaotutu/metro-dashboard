@@ -1,20 +1,72 @@
 {
   "title": "大模型额度仪表盘",
   "sources": [
-    { "app": "routing", "plugin": "magpie-routing", "mode": "page" },
+    {
+      "app": "routing",
+      "plugin": "magpie-routing",
+      "mode": "page",
+      "size": "wide"
+    },
+    {
+      "app": "codex-quota",
+      "plugin": "magpie",
+      "mode": "page",
+      "tone": "accent",
+      "size": "wide",
+      "config": {
+        "modelId": "codex/gpt-6.2-sol"
+      }
+    },
     {
       "app": "quota",
-      "plugins": ["magpie", "google"],
+      "plugin": "google",
       "mode": "page",
-      "tiles": [
-        { "id": "magpie:quota:magpie:codex", "span": "wide" },
-        { "title": "Gemini Models", "span": "square" },
-        { "title": "Gemini 4 Argon", "span": "square" },
-        { "id": "magpie:quota:magpie:kimi-code-cn", "span": "square" },
-        { "id": "magpie:quota:magpie:minimax-cn", "span": "wide" }
-      ]
+      "size": "square",
+      "config": {
+        "account": "Gemini Models"
+      }
     },
-    { "app": "photos-example", "plugin": "photos", "tiles": [{ "id": "landscapes", "span": "large" }] },
-    { "app": "push", "plugin": "push" }
+    {
+      "app": "google-argon",
+      "plugin": "google",
+      "mode": "page",
+      "size": "square",
+      "config": {
+        "account": "Gemini 4 Argon"
+      }
+    },
+    {
+      "app": "kimi-quota",
+      "plugin": "magpie",
+      "mode": "page",
+      "tone": "orange",
+      "size": "square",
+      "config": {
+        "accountId": "kimi-code-cn"
+      }
+    },
+    {
+      "app": "minimax-quota",
+      "plugin": "magpie",
+      "mode": "page",
+      "tone": "violet",
+      "size": "wide",
+      "config": {
+        "accountId": "minimax-cn"
+      }
+    },
+    {
+      "plugin": "github",
+      "size": "square",
+      "config": {
+        "repo": "yaotutu/metro-dashboard",
+        "alias": "Metro Dashboard"
+      }
+    },
+    {
+      "app": "photos-example",
+      "plugin": "photos",
+      "size": "large"
+    }
   ]
 }

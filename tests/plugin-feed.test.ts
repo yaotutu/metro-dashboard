@@ -106,3 +106,60 @@ test('a plugin that pushes re-reads its data and tells the viewers', async () =>
     pluginLoaders.delete('push-test');
   }
 });
+
+
+test('configured plugin subscriptions and snapshots are isolated by source', async (t) => {
+  const callbacks = new Map<string, () => void>();
+  const counts = new Map<string, number>();
+  pluginLoaders.set('configured-test', async () => ({ default: {
+    async collect({ config }) {
+      const name = String(config?.name);
+      const count = (counts.get(name) ?? 0) + 1;
+      counts.set(name, count);
+      return { tiles: [{ id: 'reading', template: 'stat', data: { value: String(count) } }] };
+    },
+    subscribe(notify, { config }) {
+      const name = String(config?.name);
+      callbacks.set(name, notify);
+      return () => { callbacks.delete(name); };
+    },
+  } }));
+  t.after(() => { pluginLoaders.delete('configured-test'); });
+  const a = { name: 'a' }, b = { name: 'b' };
+  await Promise.all([getPluginSnapshot(['configured-test'], {}, a, 'a'), getPluginSnapshot(['configured-test'], {}, b, 'b')]);
+  let stopA = () => {};
+  const updated = new Promise<void>(resolve => { stopA = subscribePlugin('configured-test', resolve, a, 'a'); });
+  const stopB = subscribePlugin('configured-test', () => assert.fail('unrelated source notified'), b, 'b');
+  t.after(() => { stopA(); stopB(); });
+  await Promise.resolve();
+  assert.equal(callbacks.size, 2);
+  callbacks.get('a')?.();
+  await updated;
+  assert.deepEqual([...counts], [['a', 2], ['b', 1]]);
+});
+
+
+test('single-tile declarations never delegate tile identity, geometry or count to collectors', async (t) => {
+  const id = 'single-tile-boundary-test';
+  pluginLoaders.set(id, async () => ({ default: {
+    async collect() { throw new Error('wall collector must not run'); },
+    async collectTile({ config }) {
+      if (config?.bad) {
+        // @ts-expect-error Multi-tile payloads do not implement the content contract.
+        const invalid: NonNullable<CollectionPlugin['collectTile']> = async () => ({ tiles: [{ id: 'intruder' }] });
+        return invalid({ signal: new AbortController().signal });
+      }
+      return { template: 'gauge', title: 'Two accounts', data: { note: 'Separate account quotas' } };
+    },
+  } }));
+  t.after(() => { pluginLoaders.delete(id); });
+  for (const bad of [false, true]) {
+    const snapshot = await getPluginSnapshot([id], { size: 'wide' }, { bad }, 'declared-tile', true);
+    assert.ok(snapshot);
+    assert.equal(snapshot.degraded, bad);
+    assert.deepEqual(snapshot.payload.tiles.map(({ id, span }) => ({ id, span })), [
+      { id: 'tile', span: { columns: 4, rows: 2 } },
+    ]);
+    assert.equal(snapshot.payload.tiles[0].content.block, bad ? 'text' : 'meters');
+  }
+});

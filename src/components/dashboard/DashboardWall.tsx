@@ -1,94 +1,16 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { Pause, Play } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import AccountCard from '@/components/panels/AccountCard';
-import NoteCard from '@/components/panels/NoteCard';
-import RoutingPanel from '@/components/panels/RoutingPanel';
-import { MetroPhoto, MetroStart, MetroStat, Tile, TileCluster, ToastStack, WpProgress, tileSizes, type MetroEntry, type TileSpan } from '@/components/metro';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MetroStart, ToastStack, WpProgress, type MetroEntry } from '@/components/metro';
 import { diffToastEvents, type ToastEvent } from '@/lib/dashboard/toasts';
-import type { ContentBlock, TileSpec } from '@/lib/protocol/manifest';
-
-const TrendPanel = dynamic(() => import('@/components/panels/TrendPanel'), {
-  loading: () => <WpProgress label="正在加载趋势" />,
-});
-
-/**
- * Renders one manifest tile; the span comes from the entry so saved sizes win over defaults.
- * Memoized with tile-level identity reuse (mergeTiles): unchanged tiles skip re-rendering.
- */
-const TileContent = memo(function TileContent({ tile, span, order, motionControl }: { tile: TileSpec; span: TileSpan; order: number; motionControl?: ReactNode }) {
-  const { content } = tile;
-  switch (content.block) {
-    case 'cluster':
-      return (
-        <TileCluster id={tile.id} span={span} label={content.label} columns={content.columns} compactColumns={content.compactColumns}>
-          {content.items.map((item, index) => (
-            <Tile key={item.id} span={tileSizes.small} className="stat-tile" tone={item.tone ?? tile.tone} order={order + index}>
-              <MetroStat variant="iconic" stat={{ title: item.title, primary: { value: item.value, unit: item.unit, icon: item.icon } }} />
-            </Tile>
-          ))}
-        </TileCluster>
-      );
-    case 'meters':
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} className="account-tile">
-          <AccountCard spec={content} span={span} motionControl={motionControl} />
-        </Tile>
-      );
-    case 'value': {
-      const iconic = content.variant === 'iconic' && !content.flip;
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} className={iconic ? 'stat-tile' : 'metric-tile'}>
-          <MetroStat
-            span={span}
-            variant={content.variant ?? 'headline'}
-            controls={motionControl}
-            stat={{
-              title: content.caption ?? content.label ?? '数值',
-              primary: { value: content.value, unit: content.unit, label: content.label, icon: content.icon },
-              ...(content.flip ? { alternate: content.flip } : {}),
-            }}
-          />
-        </Tile>
-      );
-    }
-    case 'chart':
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} wallpaper={false} className="trend-tile">
-          <TrendPanel spec={content} span={span} motionControl={motionControl} />
-        </Tile>
-      );
-    case 'photo':
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} wallpaper={false} className="photo-tile">
-          <MetroPhoto title={content.title} images={content.images} cover={content.cover} span={span} controls={motionControl} />
-        </Tile>
-      );
-    case 'text':
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} className="notice-tile">
-          <NoteCard spec={content} span={span} />
-        </Tile>
-      );
-    case 'routing':
-      return (
-        <Tile id={tile.id} span={span} tone={tile.tone} order={order} wallpaper={false} className="routing-tile">
-          <RoutingPanel spec={content} />
-        </Tile>
-      );
-    default: {
-      const unreachable: never = content;
-      return unreachable;
-    }
-  }
-});
+import { TileContent } from '@/components/tile-views/TileContent';
+import type { TileSpec } from '@/lib/protocol/manifest';
 
 /**
  * The player: turns manifest tiles into the Start wall. Everything Start-screen-
  * shaped (grid, edit mode, motion, backdrop) lives in MetroStart; this layer only
- * maps content blocks to panels and turns data events into Windows Phone toasts.
+ * delegates tile rendering and turns data events into toasts.
  */
 export function DashboardWall({ tiles, title, loading = false, failed = false, packing }: {
   tiles: readonly TileSpec[];
@@ -178,5 +100,3 @@ export function DashboardWall({ tiles, title, loading = false, failed = false, p
     </>
   );
 }
-
-export type { ContentBlock };

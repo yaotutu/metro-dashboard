@@ -5,8 +5,8 @@ import magpieRouting, { magpieRoutingManifest } from '../plugins/magpie-routing'
 import { toRoutingTrace } from '../plugins/magpie-routing/upstream';
 import { parseManifest } from '../src/lib/protocol/manifest';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
-import { agentGlyph, AGENT_GLYPHS } from '../src/components/panels/agentGlyphs';
-import { modelLabel, MODEL_LABELS } from '../src/components/panels/modelLabels';
+import { agentGlyph, AGENT_GLYPHS } from '../src/components/tile-views/custom/magpie-routing/agentGlyphs';
+import { modelLabel, MODEL_LABELS } from '../src/components/tile-views/custom/magpie-routing/modelLabels';
 
 const route = (over: Record<string, unknown> = {}) => ({
   seq: 1, time: '2026-11-25T00:07:55.690177+08:00', agent: 'claude', provider: 'minimax-cn',
@@ -150,7 +150,7 @@ test('the shipped wall registers the routing stage as its own source', () => {
   assert.deepEqual(source.plugins, ['magpie-routing']);
   assert.equal(source.mode, 'page');
   // 路由舞台排在额度墙之前——它是实时的那一块，先让人看见。
-  assert.deepEqual(config.sources.map(({ id }) => id), ['routing', 'quota', 'photos-example', 'push']);
+  assert.deepEqual(config.sources.map(({ id }) => id), ['routing', 'codex-quota', 'quota', 'google-argon', 'kimi-quota', 'minimax-quota', 'github', 'photos-example']);
 });
 
 test('an agent name maps to an icon, unknown ones fall back to a terminal', () => {

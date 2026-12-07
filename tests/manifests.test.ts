@@ -71,7 +71,7 @@ test('payloadToManifest: full manifests pass through, app payloads resolve via t
 });
 
 test('a configured tile list selects, orders and resizes both manifest and app tiles', () => {
-  const { sources: [registered] } = resolveDashboardConfig({ sources: [{ plugin: 'example', tiles: [
+  const { sources: [registered] } = resolveDashboardConfig({ sources: [{ app: 'example', url: '/example.json', tiles: [
     { title: 'Gemini', span: 'square' },
     { id: 'unavailable' },
     { id: 'codex', span: 'wide' },

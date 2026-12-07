@@ -1,5 +1,5 @@
 import { statSync } from 'node:fs';
-import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 import { loadPushRecord, pushStateFile, readPushSlots, recordIsFresh } from '../../src/lib/server/push-tiles';
 
 /** 盯着状态文件的间隔：一秒之内就能看出有人推了新磁砖。 */
@@ -9,8 +9,18 @@ const WATCH_MS = 500;
  * Serves the tiles written through POST /api/push/<id>. Slots are defined in
  * push-tiles.json; each slot's latest validated push is kept in push-state.json.
  */
-export default {
+export default defineCollectionPlugin({
+  metadata: {
+    id: 'push', title: 'Push Tiles', description: 'Show tiles updated through the push API.', kind: 'builtin', config: { slot: { description: 'Select the content for this tile.', required: true } }, environment: ['PUSH_TILES_CONFIG', 'PUSH_STATE_FILE'],
+  },
   cacheMs: 5_000,
+  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+    const slot = readPushSlots().find(entry => entry.id === context.config?.slot);
+    const record = slot && loadPushRecord(slot.id);
+    const tile = slot && record && recordIsFresh(slot, record) ? record.tile : undefined;
+    if (!tile) return { content: { block: 'text', title: 'push', text: '暂时没有此项内容' } };
+    return { content: asSingleTileContent(tile.content), notification: tile.notification, refreshMs: 5000 };
+  },
   async collect() {
     const tiles = readPushSlots().flatMap((slot) => {
       const record = loadPushRecord(slot.id);
@@ -39,4 +49,4 @@ export default {
     }, WATCH_MS);
     return () => { clearInterval(timer); };
   },
-} satisfies CollectionPlugin;
+});

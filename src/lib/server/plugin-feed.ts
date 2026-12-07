@@ -1,9 +1,10 @@
+import { tileSizes } from '../../components/metro/types';
 import {
   DEFAULT_REFRESH_MS, MANIFEST_VERSION, MAX_TILES, MIN_REFRESH_MS, parseManifest,
   type FeedSnapshot, type MetroManifest, type TileSpec,
 } from '../protocol/manifest';
-import type { CollectionPlugin } from '../protocol/collection-plugin';
-import { appPayloadToManifest, type AppPayload, type AppPolicy } from '../protocol/templates';
+import { validatePluginConfig, type CollectionPlugin, type RegisteredCollectionPlugin } from '../protocol/collection-plugin';
+import { appPayloadToManifest, templateSizeOptions, type AppPayload, type AppPolicy } from '../protocol/templates';
 import { pluginLoaders } from './plugins.generated';
 
 const DEFAULT_CACHE_MS = 30_000;
@@ -35,26 +36,32 @@ function notifyPlugin(pluginId: string) {
 }
 
 /** Open the plugin's push channel (if it has one) and keep it open for later subscribers. */
-async function openPluginChannel(pluginId: string) {
-  if (pluginUnsubscribes.has(pluginId)) return;
+const openingChannels = new Set<string>();
+
+async function openPluginChannel(pluginId: string, key: string, config?: PluginConfig, instanceId?: string, singleTile = false) {
+  if (pluginUnsubscribes.has(key) || openingChannels.has(key)) return;
   const load = pluginLoaders.get(pluginId);
   if (!load) return;
+  openingChannels.add(key);
   try {
     const { default: plugin } = await load();
     if (!plugin.subscribe) return;
+    if ('metadata' in plugin) validatePluginConfig((plugin as RegisteredCollectionPlugin).metadata, config);
     const unsubscribe = plugin.subscribe(() => {
       // The upstream pushed: re-read, then tell the viewers.
-      void refreshPlugin(pluginId).then(() => notifyPlugin(pluginId));
-    });
+      void refreshPlugin(pluginId, config, instanceId, singleTile).then(() => notifyPlugin(key));
+    }, { config });
     // Nobody is watching any more (the page closed while we were loading):
     // do not leave an upstream connection open for nobody.
-    if (!pluginListeners.get(pluginId)?.size) {
+    if (!pluginListeners.get(key)?.size) {
       unsubscribe();
       return;
     }
-    pluginUnsubscribes.set(pluginId, unsubscribe);
+    pluginUnsubscribes.set(key, unsubscribe);
   } catch {
     // A plugin without a push channel simply keeps polling.
+  } finally {
+    openingChannels.delete(key);
   }
 }
 
@@ -71,19 +78,40 @@ function closePluginChannel(pluginId: string) {
 }
 
 /** Subscribe to a plugin's updates. Returns the unsubscribe function. */
-export function subscribePlugin(pluginId: string, listener: () => void): () => void {
-  const listeners = pluginListeners.get(pluginId) ?? new Set();
+export function subscribePlugin(pluginId: string, listener: () => void, config?: PluginConfig, instanceId?: string, singleTile = false): () => void {
+  const key = pluginKey(pluginId, config, instanceId, singleTile);
+  const listeners = pluginListeners.get(key) ?? new Set();
   listeners.add(listener);
-  pluginListeners.set(pluginId, listeners);
-  void openPluginChannel(pluginId);
+  pluginListeners.set(key, listeners);
+  void openPluginChannel(pluginId, key, config, instanceId, singleTile);
   return () => {
     listeners.delete(listener);
-    if (!listeners.size) closePluginChannel(pluginId);
+    if (!listeners.size) {
+      pluginListeners.delete(key);
+      closePluginChannel(key);
+    }
   };
 }
 
-async function collectSnapshot(plugin: CollectionPlugin, signal: AbortSignal): Promise<PluginSnapshot> {
-  const payload = await plugin.collect({ signal });
+type PluginConfig = Parameters<CollectionPlugin['collect']>[0]['config'];
+
+async function collectTilePayload(plugin: CollectionPlugin, signal: AbortSignal, config: PluginConfig, previous?: MetroManifest): Promise<AppPayload | MetroManifest> {
+  if (!plugin.collectTile) throw new Error('plugin does not support a single tile');
+  const content = await plugin.collectTile({ signal, config, previous });
+  if (content && typeof content === 'object' && 'content' in content) {
+    if (!content.content || (content.content as { block?: unknown }).block === 'cluster' || Object.keys(content).some(key => !['content', 'notification', 'refreshMs'].includes(key))) throw new Error('single-tile plugin must return content only');
+    return { version: 1, refreshMs: content.refreshMs, tiles: [{ id: 'tile', span: tileSizes.square, content: content.content, notification: content.notification }] };
+  }
+  if (!content || typeof content !== 'object' || !('template' in content) || Object.keys(content).some(key => !['template', 'title', 'data'].includes(key))
+      || !['gauge', 'stat', 'chart', 'note', 'photo'].includes(content.template)) {
+    throw new Error('single-tile plugin must return content only');
+  }
+  return { tiles: [{ id: 'tile', template: content.template, title: content.title, data: content.data }] };
+}
+
+async function collectSnapshot(plugin: CollectionPlugin, signal: AbortSignal, config: PluginConfig, previous?: MetroManifest, singleTile = false): Promise<PluginSnapshot> {
+  const payload = singleTile ? await collectTilePayload(plugin, signal, config, previous)
+    : await plugin.collect({ signal, config, previous });
   const appPayload = 'version' in payload ? undefined : payload;
   const manifest = appPayload ? appPayloadToManifest(appPayload) : parseManifest(payload);
   if (!manifest || (payload.tiles.length > 0 && manifest.tiles.length === 0)) {
@@ -91,24 +119,25 @@ async function collectSnapshot(plugin: CollectionPlugin, signal: AbortSignal): P
   }
   const priorities = new Map<string, number>();
   for (const tile of manifest.tiles) {
-    const priority = plugin.tilePriority?.(tile);
+    const priority = singleTile ? undefined : plugin.tilePriority?.(tile);
     if (typeof priority === 'number' && Number.isFinite(priority)) priorities.set(tile.id, priority);
   }
   return { fetchedAt: new Date().toISOString(), manifest, appPayload, priorities };
 }
 
-async function refresh(id: string, entry: Entry, load: () => Promise<{ default: CollectionPlugin }>) {
+async function refresh(id: string, entry: Entry, load: () => Promise<{ default: CollectionPlugin }>, config?: PluginConfig, singleTile = false) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const { default: plugin } = await load();
+    if ('metadata' in plugin) validatePluginConfig((plugin as RegisteredCollectionPlugin).metadata, config);
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         controller.abort();
         reject(new Error('collection timed out'));
       }, plugin.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     });
-    const collecting = collectSnapshot(plugin, controller.signal);
+    const collecting = collectSnapshot(plugin, controller.signal, config, entry.snapshot?.manifest, singleTile);
     entry.collecting = collecting;
     const release = () => { entry.collecting = undefined; };
     void collecting.then(release, release);
@@ -124,30 +153,24 @@ async function refresh(id: string, entry: Entry, load: () => Promise<{ default: 
   }
 }
 
-function startRead(id: string): Entry | undefined {
+function pluginKey(id: string, config?: PluginConfig, instanceId?: string, singleTile = false) {
+  return config === undefined && !singleTile ? id : JSON.stringify([id, instanceId, config, singleTile]);
+}
+
+function startRead(id: string, config?: PluginConfig, instanceId?: string, force = false, singleTile = false): Entry | undefined {
   const load = pluginLoaders.get(id);
   if (!load) return undefined;
-  const entry = entries.get(id) ?? { snapshot: null, degraded: false, expiresAt: 0 };
-  entries.set(id, entry);
-  if (!entry.refreshing && !entry.collecting && entry.expiresAt <= Date.now()) {
-    entry.refreshing = refresh(id, entry, load).finally(() => { entry.refreshing = undefined; });
+  const key = pluginKey(id, config, instanceId, singleTile);
+  const entry = entries.get(key) ?? { snapshot: null, degraded: false, expiresAt: 0 };
+  entries.set(key, entry);
+  if (!entry.refreshing && !entry.collecting && (force || entry.expiresAt <= Date.now())) {
+    entry.refreshing = refresh(id, entry, load, config, singleTile).finally(() => { entry.refreshing = undefined; });
   }
   return entry;
 }
 
-/** Re-read one plugin on demand — used when the upstream pushes new data. */
-async function refreshPlugin(pluginId: string): Promise<PluginSnapshot | null> {
-  const load = pluginLoaders.get(pluginId);
-  if (!load) return null;
-  const entry = entries.get(pluginId) ?? { snapshot: null, degraded: false, expiresAt: 0 };
-  entries.set(pluginId, entry);
-  if (entry.refreshing) {
-    await entry.refreshing;
-    return entry.snapshot;
-  }
-  entry.refreshing = refresh(pluginId, entry, load).finally(() => { entry.refreshing = undefined; });
-  await entry.refreshing;
-  return entry.snapshot;
+async function refreshPlugin(id: string, config?: PluginConfig, instanceId?: string, singleTile = false) {
+  await startRead(id, config, instanceId, true, singleTile)?.refreshing;
 }
 
 async function waitForRefreshes(reads: readonly (Entry | undefined)[]) {
@@ -165,8 +188,10 @@ async function waitForRefreshes(reads: readonly (Entry | undefined)[]) {
 }
 
 /** A group shares a wall ID while its members keep independent snapshots. */
-export async function getPluginSnapshot(ids: readonly string[], policy: AppPolicy): Promise<FeedSnapshot<MetroManifest> | null> {
-  const reads = ids.map(startRead);
+export async function getPluginSnapshot(ids: readonly string[], policy: AppPolicy, config?: PluginConfig, instanceId?: string, singleTile = false): Promise<FeedSnapshot<MetroManifest> | null> {
+  if (singleTile && ids.length !== 1) throw new Error('a single tile requires exactly one plugin');
+  if (singleTile) policy = { ...policy, size: policy.size ?? 'square' };
+  const reads = ids.map(id => startRead(id, config, instanceId, false, singleTile));
   await waitForRefreshes(reads);
 
   const ordered: { tile: TileSpec; priority: number }[] = [];
@@ -180,7 +205,14 @@ export async function getPluginSnapshot(ids: readonly string[], policy: AppPolic
     const selected = appPayload && applyPolicy ? appPayloadToManifest(appPayload, policy) ?? manifest : manifest;
     if (!fetchedAt || snapshot.fetchedAt < fetchedAt) fetchedAt = snapshot.fetchedAt;
     refreshMs = Math.min(refreshMs, selected.refreshMs ?? DEFAULT_REFRESH_MS);
-    for (const tile of selected.tiles) ordered.push({ tile, priority: priorities.get(tile.id) ?? 0 });
+    for (const tile of selected.tiles) {
+      const span = singleTile ? tileSizes[policy.size ?? 'square'] : tile.span;
+      ordered.push({ tile: singleTile ? { ...tile, span, sizeOptions: templateSizeOptions(span), ...(policy.tone ? { tone: policy.tone } : {}) } : tile, priority: priorities.get(tile.id) ?? 0 });
+    }
+  }
+  if (!fetchedAt && singleTile) {
+    const fallback = appPayloadToManifest({ tiles: [{ id: 'tile', template: 'note', data: { text: '磁贴内容暂不可用' } }] }, policy);
+    return { fetchedAt: new Date().toISOString(), degraded: true, payload: { ...fallback!, refreshMs: MIN_REFRESH_MS } };
   }
   if (!fetchedAt) return null;
 

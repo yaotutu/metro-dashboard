@@ -1,0 +1,73 @@
+.trend-tile { --tile-background: var(--trend); --tile-color: var(--chart-ink); --tile-secondary: var(--chart-muted); }
+/* Detail views occupy whole cells, with enough width for axes and tables. */
+.trend-tile:has(.trend-content:not([data-view='glance'])) {
+  --tile-min-columns: var(--cross-tracks);
+  --tile-min-rows: var(--cross-tracks);
+  grid-column-start: auto;
+  grid-row-start: auto;
+}
+.trend-content { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; }
+.trend-content[data-view='glance'] { grid-template-rows: minmax(0, 1fr) auto; }
+.trend-content[data-view='glance'][data-density='preview']:not([data-flow='wide']) {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.trend-content[data-view='glance'][data-density='preview'][data-flow='wide'] {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr);
+  column-gap: clamp(8px, calc(var(--type-unit) * .14), 18px);
+}
+.trend-content[data-view='glance'][data-density='summary'] { gap: 1px; }
+.trend-detail-title { font-size: var(--tile-font-title); line-height: 1.12; }
+.trend-detail-title span, .trend-ticker span { font-size: var(--tile-font-label); color: var(--chart-muted); }
+.trend-summary { display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); }
+.trend-summary .tile-caption { font-size: var(--tile-font-meta); line-height: 1; }
+.trend-summary > div { display: grid; grid-template-columns: minmax(0, 1fr); }
+.trend-ticker { --slide-height: clamp(43px, calc(var(--type-unit) * .80), 105px); min-width: 0; align-self: center; }
+.trend-ticker .slide-frame { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3px; }
+.trend-ticker strong, .trend-summary strong { font-size: var(--tile-font-hero); font-weight: 200; letter-spacing: -.025em; line-height: 1; }
+.trend-summary strong { font-size: max(13px, var(--tile-font-compact-value)); }
+:is(.trend-summary, .trend-ticker) small { font-size: var(--tile-font-meta); }
+.trend-ticker span { line-height: 1.15; }
+.trend-detail-title, .trend-caption > *, .trend-ticker :is(strong, span), .trend-summary :is(.tile-caption, strong) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trend-chart { min-width: 0; min-height: 0; display: grid; }
+.trend-content[data-view='glance'] .trend-chart { border-bottom: 1px solid var(--line); }
+.trend-footer { display: flex; align-items: end; grid-column: 1 / -1; gap: 8px; }
+.trend-caption { flex: 1; }
+.trend-actions { display: flex; flex: none; gap: 2px; margin-inline-start: auto; }
+.trend-content[data-view='glance'][data-density='summary'] .trend-actions > button {
+  width: clamp(20px, calc(var(--type-unit) * .31), 24px);
+  height: clamp(20px, calc(var(--type-unit) * .31), 24px);
+}
+.chart-toggle, .motion-toggle { display: grid; flex: none; place-items: center; width: 28px; height: 28px; color: var(--chart-muted); cursor: pointer; }
+.chart-toggle:hover, .motion-toggle:hover { color: var(--chart-ink); }
+/* Live motion is already off under reduced motion, so its toggle hides (after the base rule, on purpose). */
+@media (prefers-reduced-motion: reduce) { .motion-toggle { display: none; } }
+.chart-tooltip { max-width: min(220px, 50vw); background: var(--canvas); color: var(--ink); padding: 4px 7px; overflow-wrap: anywhere; font-size: max(11px, var(--tile-font-meta)); }
+.chart-hatching { stroke: var(--chart-ink); }
+.trend-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; overflow: hidden auto; }
+.trend-tables table { table-layout: fixed; }
+.trend-table-wide { display: none; }
+:is(.trend-tables, .trend-table-wide) table { border-collapse: collapse; width: 100%; font-size: max(11px, var(--tile-font-meta)); align-self: start; }
+:is(.trend-tables, .trend-table-wide) :is(th, td) { padding: 2px 0; border-bottom: 1px solid var(--line); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.trend-tables, .trend-table-wide) thead th { color: var(--chart-muted); }
+.trend-tables :is(th, td):first-child { text-align: left; }
+.trend-tables :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+/* The library's progress centers itself; inside a trend tile it fills the tile instead. */
+.trend-tile .wp-progress-wrap { padding-block: 0; align-content: center; min-height: 100%; }
+
+@media (orientation: landscape) {
+  .trend-tables { display: none; }
+  .trend-table-wide { display: block; min-width: 0; align-self: start; overflow: auto hidden; touch-action: pan-x pinch-zoom; }
+  .trend-table-wide table { width: max-content; min-width: 100%; }
+  .trend-table-wide :is(th, td) { max-width: 24ch; padding-inline: 8px; text-align: end; }
+  .trend-table-wide th:first-child { padding-inline-start: 0; text-align: start; }
+}
+
+@media print, (forced-colors: active) {
+  .chart-hatching { stroke: CanvasText; }
+  .trend-chart .recharts-bar-rectangle path { fill: var(--chart-hatch); }
+}

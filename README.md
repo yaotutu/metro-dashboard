@@ -2,9 +2,9 @@
 
 [简体中文](./README.zh-CN.md) | **English**
 
-**Windows Phone–inspired Live Tiles for the data you care about.**
+**A Metro UI dashboard for your real-time data.**
 
-Metro Dashboard turns service health, model routing, quotas, and trends into tiles that update as data changes. It pairs the familiar Start-screen grid, accent colors, and flip animations with data from your own systems.
+Metro Dashboard turns service health, model routing, quotas, and trends into tiles that update as data changes. It pairs a square tile grid, accent colors, and flip animations with data from your own systems.
 
 ![Metro Dashboard in English: scrolling across two screens of live tiles](./docs/media/showcase-en.gif)
 
@@ -17,4 +17,4 @@ Metro Dashboard turns service health, model routing, quotas, and trends into til
 
 ![English demo on an Android tablet: photo, live routing, and key metrics](./docs/media/showcase-en.jpg)
 
-The demo uses simulated data. Documentation is in progress.
+The demo uses simulated data. [Documentation and setup guides (Chinese)](./docs/index.md).

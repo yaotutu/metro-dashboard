@@ -50,7 +50,8 @@ export type ContentBlock =
   | { block: 'meters'; title: string; source: string; icon?: TileIcon; balance?: string;
       /** 读不到额度时写清原因（例如账号已停用），磁砖别凭空消失。 */
       note?: string;
-      items: { id: string; label: string; value: number; lowAt?: number; resetsAt?: string }[] }
+      groups?: { id: string; label: string; detail?: string }[];
+      items: { id: string; label: string; value: number; lowAt?: number; resetsAt?: string; groupId?: string }[] }
   | { block: 'cluster'; label: string; columns?: number; compactColumns?: number;
       items: { id: string; title: string; value: string; unit?: string; icon?: TileIcon; tone?: TileTone }[] }
   | { block: 'chart'; title: string; source: string; unit?: string; valueLabel?: string; latestSuffix?: string;
@@ -190,20 +191,25 @@ export function parseMetersBlock(raw: Record<string, unknown>, labelAsId = false
   if (!isString(title) || !isString(source)) return null;
   const readings = (Array.isArray(items) ? items : []).flatMap((entry): Extract<ContentBlock, { block: 'meters' }>['items'] => {
     if (typeof entry !== 'object' || entry === null) return [];
-    const { id, label, value, lowAt, resetsAt } = entry as Record<string, unknown>;
+    const { id, label, value, lowAt, resetsAt, groupId } = entry as Record<string, unknown>;
     const itemId = isString(id) ? id : labelAsId ? label : undefined;
     if (!isString(itemId) || !isString(label) || !isFiniteNumber(value)) return [];
     return [{
       id: itemId, label, value: Math.max(0, Math.min(1, value)),
       ...(isFiniteNumber(lowAt) ? { lowAt } : {}),
       ...(isString(resetsAt) ? { resetsAt } : {}),
+      ...(isString(groupId) ? { groupId } : {}),
     }];
   });
   const amount = typeof balance === 'string' ? balance.trim() : '';
   const reason = typeof raw.note === 'string' ? raw.note.trim() : '';
+  const groups = (Array.isArray(raw.groups) ? raw.groups.slice(0, 60) : []).flatMap(g => {
+    if (!g || typeof g !== 'object' || !isString(g.id) || !isString(g.label)) return [];
+    return [{ id: g.id, label: g.label, ...(isString(g.detail) ? { detail: g.detail } : {}) }];
+  });
   if (!readings.length && !amount && !reason) return null;
   return {
-    block: 'meters', title, source, items: readings, ...iconField(raw),
+    block: 'meters', title, source, items: readings, ...(groups.length ? { groups } : {}), ...iconField(raw),
     ...(amount ? { balance: amount } : {}), ...(reason ? { note: reason } : {}),
   };
 }

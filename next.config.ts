@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: [process.env.DASHBOARD_DEV_HOST ?? '192.168.55.195'],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

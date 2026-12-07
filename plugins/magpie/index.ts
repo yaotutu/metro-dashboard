@@ -1,9 +1,9 @@
 import { tileSizes, tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
-import type { CollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
 import type { MetroManifest, TileSpec } from '../../src/lib/protocol/manifest';
 import { templateSizeOptions } from '../../src/lib/protocol/templates';
 import { quotaTiles, type QuotaAccount } from '../_shared/quota';
-import { readMagpie, type UsageSummary } from './upstream';
+import { readMagpie, readMagpieSelection, type UsageSummary } from './upstream';
 
 const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {
   '费用': { tone: 'orange', icon: 'cost' },
@@ -86,7 +86,32 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
   return tiles;
 }
 
-export default {
+export default defineCollectionPlugin({
+  metadata: {
+    id: 'magpie', title: 'Magpie Quotas', description: 'Read account quotas from a Magpie gateway.', kind: 'integration', config: { modelId: { description: 'Exact model ID from the Magpie model catalog.' }, accountId: { description: 'Unique ID from the Magpie account list.' } }, environment: ['MAGPIE_URL'],
+  },
+  async collectTile({ signal, config }) {
+    const modelId = typeof config?.modelId === 'string' ? config.modelId.trim() : undefined;
+    const accountId = typeof config?.accountId === 'string' ? config.accountId.trim() : undefined;
+    if (!modelId && !accountId) return { template: 'gauge', data: { note: '请填写 modelId 或 accountId' } };
+    const entries = await readMagpieSelection({ modelId, accountId }, signal);
+    const items = entries.flatMap(({ account, accountId: key }, index) => !account || account.error ? [] : account.windows.map(window => ({
+      id: `${key ?? index}:${window.id}`,
+      label: window.label,
+      ...(entries.length > 1 ? { groupId: String(index) } : {}),
+      value: window.remainingFraction,
+      resetsAt: window.resetsAt ?? undefined,
+    })));
+    const groups = entries.map(({ account, error }, index) => ({
+      id: String(index), label: `账号 ${index + 1}`,
+      detail: error ?? account?.error ?? account?.balance ?? (!account?.windows.length ? '额度暂不可用' : undefined),
+    }));
+    return { template: 'gauge', title: modelId ?? entries[0]?.account?.name ?? accountId, data: {
+      items,
+      groups: groups.length > 1 ? groups : undefined,
+      note: [modelId ? '账号共享额度' : undefined, groups.length === 1 ? groups[0].detail : undefined].filter(Boolean).join('；'),
+    } };
+  },
   async collect({ signal }) {
     const { accounts, usage } = await readMagpie(signal);
     return magpieManifest(accounts, usage);
@@ -100,4 +125,4 @@ export default {
     if (content.block === 'chart') return 30;
     return 0;
   },
-} satisfies CollectionPlugin;
+});

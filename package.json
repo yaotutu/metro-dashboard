@@ -10,7 +10,10 @@
     "lint": "eslint",
     "typecheck": "pnpm plugins:generate && tsc --noEmit",
     "test": "pnpm plugins:generate && dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && node --test \"$dir\"/tests/*.test.js",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "docs:dev": "vitepress dev docs --host 0.0.0.0 --port 5174 --strictPort",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs --host 0.0.0.0 --port 4175 --strictPort"
   },
   "dependencies": {
     "lucide-react": "^1.76.0",
@@ -28,7 +31,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitepress": "1.6.4"
   },
   "packageManager": "pnpm@12.10.1"
 }
