@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadManifest, manifestFromEnvelope, mergeTiles, type ManifestSource } from '@/lib/dashboard/manifests';
-import { DEFAULT_REFRESH_MS, MIN_REFRESH_MS, type TileSpec } from '@/lib/protocol/manifest';
+import { DEFAULT_REFRESH_MS, MIN_REFRESH_MS, type TileSpec } from '@metro-dashboard/plugin-sdk';
 
 type FeedResult = { tiles: readonly TileSpec[]; failed: boolean };
 

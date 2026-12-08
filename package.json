@@ -3,17 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "plugins:generate": "node scripts/generate-plugins.mjs",
+    "plugins:generate": "pnpm packages:build && node scripts/generate-plugins.mjs",
     "dev": "pnpm plugins:generate && next dev -H 0.0.0.0 -p 17342",
     "build": "pnpm plugins:generate && next build",
     "start": "next start -H 0.0.0.0 -p 17342",
     "lint": "eslint",
     "typecheck": "pnpm plugins:generate && tsc --noEmit",
-    "test": "pnpm plugins:generate && dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && node --test \"$dir\"/tests/*.test.js",
+    "test": "pnpm plugins:generate && dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && NODE_PATH=\"$PWD/node_modules\" node --test \"$dir\"/tests/*.test.js",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "docs:dev": "vitepress dev docs --host 0.0.0.0 --port 5174 --strictPort",
     "docs:build": "vitepress build docs",
-    "docs:preview": "vitepress preview docs --host 0.0.0.0 --port 4175 --strictPort"
+    "docs:preview": "vitepress preview docs --host 0.0.0.0 --port 4175 --strictPort",
+    "packages:build": "pnpm --filter \"./packages/*\" build"
   },
   "dependencies": {
     "lucide-react": "^1.76.0",
@@ -21,7 +22,9 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-is": "19.3.0",
-    "recharts": "^3.11.0"
+    "recharts": "^3.11.0",
+    "@metro-dashboard/plugin-sdk": "workspace:*",
+    "@metro-dashboard/quota-data": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

@@ -9,7 +9,7 @@
  * Everything crossing this boundary is untrusted: use parseManifest(), which keeps
  * only well-formed tiles so one malformed entry can never break the wall.
  */
-import { parseTileDimensions, tileIcons, tileSizes, tileTones, type TileDimensions, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
+import { parseTileDimensions, tileIcons, tileSizes, tileTones, type TileDimensions, type MetroPhotoImage, type TileIcon, type TileSpan, type TileTone } from './tile-types';
 
 export type { TileIcon, TileSpan, TileTone };
 

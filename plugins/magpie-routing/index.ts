@@ -1,7 +1,4 @@
-import { tileSizes } from '../../src/components/metro/types';
-import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
-import type { MetroManifest } from '../../src/lib/protocol/manifest';
-import { templateSizeOptions } from '../../src/lib/protocol/templates';
+import { tileSizes, asSingleTileContent, defineCollectionPlugin, type MetroManifest, templateSizeOptions } from '@metro-dashboard/plugin-sdk';
 import { openRouteStream, readRouting, readTrace, type RoutingTrace } from './upstream';
 
 /** 路由舞台要放下左右两列节点，默认给一个 4×2 的宽砖。 */
@@ -52,7 +49,7 @@ export default defineCollectionPlugin({
   // 缓存一秒就慢一秒——磁砖上的鸟比 Magpie 自己的页面晚到，看着像另一台机器。
   cacheMs: 0,
   timeoutMs: 12_000,
-  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+  async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
     const tile = (await this.collect(context)).tiles[0];
     if (!tile) return { content: { block: 'text', title: 'magpie-routing', text: '暂时没有此项内容' } };
     return { content: asSingleTileContent(tile.content), notification: tile.notification, refreshMs: 5000 };

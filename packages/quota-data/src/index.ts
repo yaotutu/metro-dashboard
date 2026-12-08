@@ -1,6 +1,4 @@
-import { tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
-import type { TileSpec } from '../../src/lib/protocol/manifest';
-import { templateSizeOptions } from '../../src/lib/protocol/templates';
+import { tileTones, type TileIcon, type TileTone, type TileSpec, templateSizeOptions } from '@metro-dashboard/plugin-sdk';
 
 export type QuotaWindow = {
   id: string;

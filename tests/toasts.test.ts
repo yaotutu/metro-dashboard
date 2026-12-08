@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { EXHAUSTED_THRESHOLD, LOW_THRESHOLD, diffToastEvents } from '../src/lib/dashboard/toasts';
 import { mergeTiles, payloadToManifest } from '../src/lib/dashboard/manifests';
 import { resolvePushedTile } from '../src/lib/server/push-tiles';
-import type { TileNotification, TileSpec } from '../src/lib/protocol/manifest';
+import type { TileNotification, TileSpec } from '@metro-dashboard/plugin-sdk';
 
 const span = { columns: 2, rows: 2 };
 const meters = (id: string, value: number, lowAt?: number): TileSpec => ({

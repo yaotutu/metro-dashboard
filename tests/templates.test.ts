@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { appPayloadToManifest, tileTemplateCatalog, type AppPolicy } from '../src/lib/protocol/templates';
+import { appPayloadToManifest, tileTemplateCatalog, type AppPolicy } from '@metro-dashboard/plugin-sdk';
 
 const templateShapes = [
   '1×1', '2×1', '3×1', '4×1', '1×2', '2×2', '3×2', '4×2',

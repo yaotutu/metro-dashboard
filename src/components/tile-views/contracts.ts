@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { TileSpan } from '@/components/metro';
-import type { ContentBlock } from '@/lib/protocol/manifest';
+import type { ContentBlock } from '@metro-dashboard/plugin-sdk';
 
 type SingleBlock = Exclude<ContentBlock, { block: 'cluster' }>;
 export type BlockName = SingleBlock['block'];

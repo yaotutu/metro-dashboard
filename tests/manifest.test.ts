@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseManifest, unwrapManifestPayload, MAX_TILES } from '../src/lib/protocol/manifest';
+import { parseManifest, unwrapManifestPayload, MAX_TILES } from '@metro-dashboard/plugin-sdk';
 
 const span = { columns: 2, rows: 2 };
 

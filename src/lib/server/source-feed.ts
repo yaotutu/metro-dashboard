@@ -1,4 +1,4 @@
-import type { FeedSnapshot } from '../protocol/manifest';
+import type { FeedSnapshot } from '@metro-dashboard/plugin-sdk';
 import { readDashboardConfig, resolveSourceUrl, type ConfigSource } from './dashboard-config';
 import { getPluginSnapshot, subscribePlugin } from './plugin-feed';
 

@@ -1,5 +1,5 @@
 import { LiveValue } from '@/components/metro';
-import { LOW_THRESHOLD } from '@/lib/protocol/manifest';
+import { LOW_THRESHOLD } from '@metro-dashboard/plugin-sdk';
 
 const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 });
 

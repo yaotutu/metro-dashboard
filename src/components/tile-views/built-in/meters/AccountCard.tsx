@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { FlipFaces, LiveValue, TileGlyph, type TileSpan } from '@/components/metro';
 import { useTileDimensions } from '@/components/metro/useTileDimensions';
-import { LOW_THRESHOLD, type ContentBlock } from '@/lib/protocol/manifest';
+import { LOW_THRESHOLD, type ContentBlock } from '@metro-dashboard/plugin-sdk';
 import QuotaWindow from './Meter';
 import { meterPresentation } from './meter-presentation';
 

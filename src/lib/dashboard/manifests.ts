@@ -1,5 +1,4 @@
-import { appPayloadToManifest } from '../protocol/templates';
-import { MAX_SOURCES, sameJson, unwrapManifestPayload, type MetroManifest, type TileSpec } from '../protocol/manifest';
+import { appPayloadToManifest, MAX_SOURCES, sameJson, unwrapManifestPayload, type MetroManifest, type TileSpec } from '@metro-dashboard/plugin-sdk';
 import { applyTileLayout, parseSourcePresentation, type SourcePresentation } from '../protocol/tile-layout';
 
 /** Public source metadata. The server keeps plugin IDs and upstream URLs private. */

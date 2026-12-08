@@ -3,9 +3,8 @@ import { tileSizes } from '../../components/metro/types';
 import {
   DEFAULT_REFRESH_MS, MANIFEST_VERSION, MAX_TILES, MIN_REFRESH_MS, parseManifest, parseSupportedSizes,
   type FeedSnapshot, type MetroManifest, type TileSpec,
-} from '../protocol/manifest';
-import { validatePluginConfig, type CollectionPlugin, type RegisteredCollectionPlugin } from '../protocol/collection-plugin';
-import { appPayloadToManifest, type AppPayload, type AppPolicy } from '../protocol/templates';
+} from '@metro-dashboard/plugin-sdk';
+import { validatePluginConfig, type CollectionPlugin, type RegisteredCollectionPlugin, appPayloadToManifest, type AppPayload, type AppPolicy } from '@metro-dashboard/plugin-sdk';
 import { pluginLoaders } from './plugins.generated';
 
 const DEFAULT_CACHE_MS = 30_000;

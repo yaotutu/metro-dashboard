@@ -4,7 +4,7 @@ import { memo, type ReactNode } from 'react';
 import { MetroStat, Tile, TileCluster, tileSizes, type TileSpan } from '@/components/metro';
 import { tileLayoutFor } from '@/components/metro/tile-sizing';
 import { useTileDimensions } from '@/components/metro/useTileDimensions';
-import type { TileSpec } from '@/lib/protocol/manifest';
+import type { TileSpec } from '@metro-dashboard/plugin-sdk';
 import { builtInViews } from './built-in';
 import { customViews } from './custom';
 import type { Block, BlockName, ViewRegistry } from './contracts';

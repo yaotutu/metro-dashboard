@@ -66,7 +66,7 @@
 在 `plugins/nas/index.ts` 写入下面的最小例子。目录名使用小写字母、数字和连字符，以字母开头。
 
 ```ts
-import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { defineCollectionPlugin } from '@metro-dashboard/plugin-sdk';
 
 async function collectTile() {
   return {
@@ -93,7 +93,7 @@ export default defineCollectionPlugin({
 
 生产模式先停止旧实例，再用 `pnpm build` 和 `pnpm start` 启动。开发模式重启 `pnpm dev`。两种流程都会自动生成插件注册表。要在文档站目录中收录该插件，再添加 `docs/plugins/nas.md`，首行写 `# NAS`。
 
-验证示例磁贴后，把示例读数换成真实上游数据。用 `defineCollectionPlugin` 声明插件 ID、元数据及可用参数，把请求、认证和字段转换留在插件目录，向上游请求传递 `collectTile({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/collection-plugin.ts) · [Magpie 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/magpie/) · [Google 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/google/)
+验证示例磁贴后，把示例读数换成真实上游数据。用 `defineCollectionPlugin` 声明插件 ID、元数据及可用参数，把请求、认证和字段转换留在插件目录，向上游请求传递 `collectTile({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/collection-plugin.ts) · [Magpie 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/magpie/) · [Google 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/google/)
 
 上游会推数据时（例如 SSE、WebSocket），插件再实现 `subscribe(notify)`：上游一有动静就调 `notify`，看板马上重读并把新快照推给墙上的浏览器，磁砖不用等下一次轮询。返回的函数负责断连接和停定时器。
 
@@ -193,7 +193,7 @@ App payload 每块磁贴都需要稳定的 `id`、`template` 和 `data`。`title
 }
 ```
 
-完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo`、`clock` 和 `routing`。时间块包含 `title` 和 `timeZone`，示例见 [时间插件](./plugins/clock.md)。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) · [模块示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/hello-manifest.js)
+完整 Manifest 的 `content.block` 可选 `meters`、`value`、`cluster`、`chart`、`text`、`photo`、`clock` 和 `routing`。时间块包含 `title` 和 `timeZone`，示例见 [时间插件](./plugins/clock.md)。尺寸的字段按列 × 行填写。`compact` 用于小于 580px 的竖屏。已有 `.js`、`.mjs` 源可以配置成 URL，由看板代理后在浏览器执行，适合受信任、自包含的示例模块。常规业务接入优先用 JSON。 [Manifest 字段定义](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/manifest.ts) · [模块示例](https://github.com/yaotutu/metro-dashboard/blob/main/public/examples/hello-manifest.js)
 
 `routing` 是给平台内部用的**路由舞台**：左边一列 agent，中间 Magpie，右边一列它选中的模型，新的一次路由就有一只鸟飞过去再飞回来。字段为 `agents: [{ id, name }]`、`targets: [{ id, name, provider }]` 和 `hops: [{ id, seq?, agent, target, status, ms, at }]`；`hops` 里 `seq` 递增，浏览器据此判断哪几次是新的、该放鸟。可选 `totals: { requests, errors, rerouted }`。节点由数据源决定存活：还在活跃期里的才留在墙上，退场的会先淡出再消失。这块砖只画舞台，不显示文字说明（`title`、`source`、`totals` 仍会随数据传过去，留给以后用）。样式和其它磁贴共用一套：磁贴底色用 `tone`，字号用 `--tile-font-*`。左列的 agent 画成一个图标：平台按 agent 的 id（认不出再按显示名）查一张名字→图标的表，认不出来的给通用终端图标；图标下面一行小字写名字，鼠标悬停和读屏软件拿到的也是名字。右列的模型名同样由平台按厂商行缩短（`MiniMax-M3.1-Flash` + `MiniMax (China)` 显示成 `M3.1 Flash`），完整型号留在悬停提示里。模型名过长按列宽缩字号而不省略。目前只有 `magpie-routing` 插件用它，见 [插件说明](https://github.com/yaotutu/metro-dashboard/blob/main/plugins/magpie-routing/README.md)。
 

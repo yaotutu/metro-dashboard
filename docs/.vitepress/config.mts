@@ -4,7 +4,7 @@ import { defineConfig } from 'vitepress';
 const pluginRoot = new URL('../../plugins/', import.meta.url);
 const pluginPages = readdirSync(pluginRoot, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && /^[a-z][a-z0-9-]*$/.test(entry.name))
-  .map(({ name }) => name).sort()
+  .map(({ name }) => name).concat('push').sort()
   .map(id => {
     const page = readFileSync(new URL(`../plugins/${id}.md`, import.meta.url), 'utf8');
     const title = page.match(/^# (.+)$/m)?.[1];

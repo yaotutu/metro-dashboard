@@ -1,5 +1,5 @@
 import type { TileDimensions } from '../../../metro/types';
-import type { ContentBlock } from '../../../../lib/protocol/manifest';
+import type { ContentBlock } from '@metro-dashboard/plugin-sdk';
 
 type Readings = Pick<Extract<ContentBlock, { block: 'meters' }>, 'items' | 'balance'>;
 

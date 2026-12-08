@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { appPayloadToManifest } from '../src/lib/protocol/templates';
+import { appPayloadToManifest } from '@metro-dashboard/plugin-sdk';
 import magpie from '../plugins/magpie';
 
 test('Magpie selects a configured model without assuming built-in account names', async (t) => {

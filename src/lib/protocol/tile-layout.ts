@@ -1,5 +1,4 @@
-import { MAX_TILES, parseSpan, type MetroManifest, type TileSpan, type TileSpec } from './manifest';
-import { parseAppPolicy, withDefaultSize, type AppPolicy } from './templates';
+import { MAX_TILES, parseSpan, type MetroManifest, type TileSpan, type TileSpec, parseAppPolicy, withDefaultSize, type AppPolicy } from '@metro-dashboard/plugin-sdk';
 
 type TilePlacement = ({ id: string } | { title: string }) & { span?: TileSpan };
 type TileLayout = readonly TilePlacement[];

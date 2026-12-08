@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { scaledSizeOptions, supportsTileSize, tileDimensionsFor, tileLayoutFor } from '../src/components/metro/tile-sizing';
 import { tileSizes } from '../src/components/metro/types';
-import { parseSupportedSizes } from '../src/lib/protocol/manifest';
+import { parseSupportedSizes } from '@metro-dashboard/plugin-sdk';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 import { registeredPlugins, type RegisteredPluginId } from '../src/lib/server/plugins.generated';
 

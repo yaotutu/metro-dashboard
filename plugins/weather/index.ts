@@ -1,5 +1,4 @@
-import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
-import { tileSizes } from '../../src/components/metro/types';
+import { defineCollectionPlugin, tileSizes } from '@metro-dashboard/plugin-sdk';
 
 const refreshMs = 15 * 60_000;
 

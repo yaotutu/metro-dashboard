@@ -10,6 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "packages/*/dist/**",
     "build/**",
     "next-env.d.ts",
     "docs/.vitepress/cache/**",

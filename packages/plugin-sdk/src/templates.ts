@@ -1,5 +1,5 @@
-import { crossTracks } from '../../components/metro/tile-sizing';
-import { isSameSpan, tileIcons, tileSizes, tileTones, type MetroSizeOption, type TileIcon, type TileTone } from '../../components/metro/types';
+import { crossTracks } from './tile-types';
+import { isSameSpan, tileIcons, tileSizes, tileTones, type MetroSizeOption, type TileIcon, type TileTone } from './tile-types';
 import { MANIFEST_VERSION, MAX_TILES, parseMetersBlock, parsePhotoBlock, parseTileNotification, sanitizeRefreshMs, type ContentBlock, type MetroManifest, type TileNotification, type TileSpan } from './manifest';
 
 /**

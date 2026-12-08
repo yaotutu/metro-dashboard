@@ -15,7 +15,7 @@ import {
   defineCollectionPlugin,
   type CollectionPlugin,
   type PluginTileContent,
-} from '../../src/lib/protocol/collection-plugin';
+} from '@metro-dashboard/plugin-sdk';
 
 type Context = Parameters<CollectionPlugin['collect']>[0];
 type TemplateContent = Extract<PluginTileContent, { template: string }>;

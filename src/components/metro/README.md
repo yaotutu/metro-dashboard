@@ -1,8 +1,7 @@
 # Metro — Windows Phone 开始屏幕组件库
 
 `src/components/metro/` 是一套可整体抽出去独立发版的 WP Start 屏幕组件。
-它**只依赖 react 和 lucide-react**，不 import 任何 `@/lib`、`@/app` 或业务代码
-（这是硬约束，抽包时整目录拷走即可）。样式在 `metro.css`，主题只通过 CSS 变量传入：
+它使用 React 和 lucide-react 渲染组件，通过 `@metro-dashboard/plugin-sdk` 共用尺寸和内容词汇。组件目录独立于应用层与业务插件。样式在 `metro.css`，主题只通过 CSS 变量传入：
 `--accent`、`--accent-secondary`、`--motion-out`、`--ink`、`--muted`（均有回退值）。
 
 `.metro-tile` 按网格单元尺寸提供统一字号。`--tile-font-title` 用于磁贴名称和详情标题，`--tile-font-label` 用于周期、单位和说明，`--tile-font-meta` 用于来源与辅助信息。数值按主读数、并列读数、次要读数和小砖读数使用 `--tile-font-hero`、`--tile-font-value`、`--tile-font-secondary-value` 和 `--tile-font-compact-value`。
@@ -110,7 +109,7 @@ const entries: MetroEntry[] = data.map((item) => ({
 
 ## 抽成独立包的路径
 
-1. 本目录拷到新仓库，`package.json` 声明 peerDependencies：`react`、`react-dom`、`lucide-react`；
+1. 本目录拷到新仓库，`package.json` 声明 React、React DOM 和 lucide-react 的 peer dependencies，并安装 `@metro-dashboard/plugin-sdk`；
 2. `metro.css` 作为包样式入口（无 Tailwind 依赖，`.sr-only` 已自带）；
 3. 无需改任何 import——目录内不存在 `@/` 引用（可用 `grep -r "@/" src/components/metro` 验证）；
 4. 中途的可配置项（应用栏文案等）到时候再参数化，DOM 结构保持不变。

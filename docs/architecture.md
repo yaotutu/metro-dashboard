@@ -22,9 +22,9 @@
 | 想了解什么 | 从哪里读 |
 | --- | --- |
 | 默认启用哪些来源、整页与追加磁贴怎么排 | [dashboard.config.json](https://github.com/yaotutu/metro-dashboard/blob/main/dashboard.config.json) |
-| 新目录怎样加入构建、插件需要实现什么 | [注册表生成器](https://github.com/yaotutu/metro-dashboard/blob/main/scripts/generate-plugins.mjs)、[CollectionPlugin](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/collection-plugin.ts) |
+| 新目录怎样加入构建、插件需要实现什么 | [注册表生成器](https://github.com/yaotutu/metro-dashboard/blob/main/scripts/generate-plugins.mjs)、[CollectionPlugin](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/collection-plugin.ts) |
 | 路由怎样找到源、插件怎样采集和缓存 | [配置解析](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/dashboard-config.ts)、[源分发与 HTTP 代理](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/source-feed.ts)、[插件快照](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/plugin-feed.ts) |
-| 收到数据后怎样选模板、刷新和渲染 | [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/templates.ts)、[客户端轮询](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/useManifests.ts)、[看板渲染](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/DashboardWall.tsx) |
+| 收到数据后怎样选模板、刷新和渲染 | [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/templates.ts)、[客户端轮询](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/useManifests.ts)、[看板渲染](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/DashboardWall.tsx) |
 
 浏览器按源 ID 获取快照和保存布局。默认配置中，`routing` 运行路由插件，`quota` 是一条 Google 额度来源，其他额度各有自己的源 ID。时间、天气、GitHub 和照片也各自占一条来源。
 
@@ -48,13 +48,21 @@
 
 ## 插件边界
 
-`plugins/<id>/index.ts` 默认导出 `CollectionPlugin`。每条插件声明固定一块磁贴，核心调用 `collectTile()` 读取内容；插件不能指定外壳、位置或数量。上游 API、凭证、解析和该数据源的业务规则由插件持有。Magpie 管理 Codex、MiniMax 等网关额度和用量，Google 管理 Antigravity/Gemini 额度，照片插件读取本地播放列表。额度插件可复用 `plugins/_shared/` 中的展示映射。
+`plugins/<id>/index.ts` 默认导出 `CollectionPlugin`。每条插件声明固定一块磁贴，核心调用 `collectTile()` 读取内容；插件不能指定外壳、位置或数量。上游 API、凭证、解析和该数据源的业务规则由插件持有。Magpie 管理 Codex、MiniMax 等网关额度和用量，Google 管理 Antigravity/Gemini 额度，照片插件读取本地播放列表。额度插件可复用 `@metro-dashboard/quota-data` 中的展示映射。
 
 内置模板在 `src/components/tile-views/built-in/` 注册；专用视图在 `src/components/tile-views/custom/` 注册。两者共用 `TileContent` 的外壳与尺寸输入。Magpie 路由在 Manifest 里输出 `routing` 数据块，由已注册的专用视图绘制。数据源不下发前端代码；添加新视图需要定义内容契约并随项目构建。采集插件不依赖渲染组件，架构测试随 `pnpm test` 执行。
 
 插件还可以实现 `subscribe(notify)`：上游会推数据时用它打开一条通道，数据一变就调用 `notify`，看板随即重读该插件并把新快照推给正在看的浏览器。返回的函数负责收尾（断连接、停定时器）。没有 `subscribe` 的插件只靠轮询，行为和从前一样。
 
 `pnpm build` 和 `pnpm dev` 扫描插件目录，生成带字面量动态导入的服务端注册表。插件随 Next.js 构建打包，配置启用后才会在请求时加载。增加一个使用现有模板的插件只涉及插件目录和启用配置。插件是随应用构建的受信任代码，与看板共享进程和权限。新增代码需要重新构建，切换已有插件是否启用可热加载配置。
+
+## 插件 SDK
+
+普通采集插件从 `@metro-dashboard/plugin-sdk` 导入契约、尺寸词汇和纯数据校验。SDK 位于 `packages/plugin-sdk`，可以独立编译和打包。它与看板共用一份类型定义，运行时不需要 React、Next.js 或看板源码。Google 和 Magpie 的通用额度转换位于 `@metro-dashboard/quota-data`，后者只依赖 SDK。
+
+插件自己的上游认证、请求和业务字段留在插件目录。依赖边界测试禁止普通插件直接导入看板源码或其他插件目录。HTTP 推送需要看板的槽位存储，由 `src/lib/server/builtins/push.ts` 提供；配置仍使用 `"plugin": "push"`。
+
+开发时在仓库根执行 `pnpm packages:build` 可单独编译工作区包。当前构建继续生成静态插件注册表。
 
 ## 插件尺寸声明
 
@@ -66,7 +74,7 @@
 
 - 每条 `sources` 选一个 `plugin` 或一个 `url`。`page` 源按配置顺序构成底层，`tile` 源追加到后面。配置按文件修改时间重读，坏配置沿用上一份有效配置，首次没有可用配置时显示空墙。
 - `app` 是稳定的源 ID。单个插件实例可省略，默认使用插件 ID。同一插件配置多次时，为额外的实例指定不同的 `app`。URL 源也建议显式设置 `app`，以便将来换 URL 时保留布局。
-- App payload 由模板目录补齐布局和动效。`name`、`tone`、`size` 可覆盖模板策略。高级 Manifest 可直接声明 `span`、`sizeOptions` 和内容块。客户端对已解析磁贴加源 ID 前缀，按 `dashboard.start.layout.v1` 保存顺序和尺寸。字段定义见 [协议](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/manifest.ts) 和 [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/protocol/templates.ts)。
+- App payload 由模板目录补齐布局和动效。`name`、`tone`、`size` 可覆盖模板策略。高级 Manifest 可直接声明 `span`、`sizeOptions` 和内容块。客户端对已解析磁贴加源 ID 前缀，按 `dashboard.start.layout.v1` 保存顺序和尺寸。字段定义见 [协议](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/manifest.ts) 和 [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/templates.ts)。
 - URL 源保持兼容。HTTP 请求由看板发起，`127.0.0.1` 指向运行看板的机器。JS 源只用于受信任、自包含的模块，转发后在浏览器执行。源列表只公开可展示的 ID、格式和展示策略。
 
 ## 快照与故障处理

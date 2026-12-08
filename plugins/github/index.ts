@@ -1,5 +1,4 @@
-import { appPayloadToManifest } from '../../src/lib/protocol/templates';
-import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+import { appPayloadToManifest, asSingleTileContent, defineCollectionPlugin } from '@metro-dashboard/plugin-sdk';
 
 const refreshMs = 60_000;
 const repoPattern = /^[a-z\d][a-z\d-]{0,38}\/[a-z\d_.-]{1,100}$/i;
@@ -11,7 +10,7 @@ export default defineCollectionPlugin({
     config: { repo: { description: 'Repository in owner/name format.', required: true }, alias: { description: 'Display name.' }, tokenEnv: { description: 'Name of an optional token environment variable.' } },
   },
   cacheMs: refreshMs,
-  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+  async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
     const payload = await this.collect(context);
     const tile = appPayloadToManifest(payload)?.tiles[0];
     if (!tile) return { content: { block: 'text', title: 'github', text: '暂时没有此项内容' } };

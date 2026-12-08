@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { tileSizes } from '../src/components/metro/types';
 import { meterPresentation } from '../src/components/tile-views/built-in/meters/meter-presentation';
-import { parseManifest } from '../src/lib/protocol/manifest';
-import { appPayloadToManifest } from '../src/lib/protocol/templates';
+import { parseManifest, appPayloadToManifest } from '@metro-dashboard/plugin-sdk';
 
 const items = Array.from({ length: 7 }, (_, index) => ({ id: `w${index}`, label: `额度 ${index + 1}`, value: .8 - index / 10 }));
 

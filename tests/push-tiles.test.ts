@@ -127,7 +127,7 @@ test('records fresh within staleAfterMs stay visible and older ones drop', async
 
 test('the push plugin tells the wall as soon as a tile lands', async () => {
   await withPushFiles(async (dir) => {
-    const plugin = (await import('../plugins/push')).default;
+    const plugin = (await import('../src/lib/server/builtins/push')).default;
     let notified = 0;
     const stop = plugin.subscribe?.(() => { notified += 1; });
     assert.ok(stop, 'the push plugin has a push channel');

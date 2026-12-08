@@ -18,7 +18,7 @@ import os from 'os';
 import path from 'path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'util';
-import type { QuotaAccount, QuotaWindow } from '../_shared/quota';
+import type { QuotaAccount, QuotaWindow } from '@metro-dashboard/quota-data';
 
 const execFileAsync = promisify(execFile);
 

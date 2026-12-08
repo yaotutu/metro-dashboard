@@ -5,7 +5,7 @@ import { ChartNoAxesColumn, Maximize2, Minimize2, Table2 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LiveValue, SlideFaces, type TileSpan } from '@/components/metro';
 import { useTileDimensions } from '@/components/metro/useTileDimensions';
-import type { ContentBlock } from '@/lib/protocol/manifest';
+import type { ContentBlock } from '@metro-dashboard/plugin-sdk';
 
 const number = new Intl.NumberFormat('zh-CN');
 const compact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 });

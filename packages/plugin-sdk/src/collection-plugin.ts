@@ -1,4 +1,4 @@
-import type { TileDimensions } from '../../components/metro/types';
+import type { TileDimensions } from './tile-types';
 import { parseSupportedSizes, type ContentBlock, type MetroManifest, type TileNotification, type TileSpec } from './manifest';
 import type { AppPayload, TileTemplateId } from './templates';
 

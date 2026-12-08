@@ -2,7 +2,7 @@ import { useId, useRef } from 'react';
 import { TileGlyph } from '@/components/metro/TileGlyph';
 import type { TileSpan } from '@/components/metro/types';
 import { useTileDimensions } from '@/components/metro/useTileDimensions';
-import type { ContentBlock } from '@/lib/protocol/manifest';
+import type { ContentBlock } from '@metro-dashboard/plugin-sdk';
 
 type NoteBlock = Extract<ContentBlock, { block: 'text' }>;
 

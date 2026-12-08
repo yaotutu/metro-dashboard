@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TileGlyph } from '@/components/metro';
-import type { ContentBlock } from '@/lib/protocol/manifest';
+import type { ContentBlock } from '@metro-dashboard/plugin-sdk';
 import { agentGlyph } from './agentGlyphs';
 import { AGENT_GLYPH_ICONS } from './agentGlyphIcons';
 import { modelLabel } from './modelLabels';

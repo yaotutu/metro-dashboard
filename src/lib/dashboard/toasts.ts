@@ -1,5 +1,5 @@
 import type { ToastEvent } from '../../components/metro/types';
-import { EXHAUSTED_THRESHOLD, LOW_THRESHOLD, type TileSpec } from '../protocol/manifest';
+import { EXHAUSTED_THRESHOLD, LOW_THRESHOLD, type TileSpec } from '@metro-dashboard/plugin-sdk';
 
 export { LOW_THRESHOLD, EXHAUSTED_THRESHOLD };
 export type { ToastEvent };

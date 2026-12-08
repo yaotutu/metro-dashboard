@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CollectionPlugin } from '../src/lib/protocol/collection-plugin';
+import type { CollectionPlugin } from '@metro-dashboard/plugin-sdk';
 import { getPluginSnapshot, subscribePlugin } from '../src/lib/server/plugin-feed';
 import { pluginLoaders } from '../src/lib/server/plugins.generated';
 
@@ -175,7 +175,7 @@ test('declared sizes survive the feed while a requested unsupported size remains
   };
   pluginLoaders.set(id, async () => ({ default: plugin }));
   t.after(() => pluginLoaders.delete(id));
-  const { parseManifest } = await import('../src/lib/protocol/manifest');
+  const { parseManifest } = await import('@metro-dashboard/plugin-sdk');
   const { applyLayout } = await import('../src/components/metro/layout');
   const { supportsTileSize, tileDimensionsFor } = await import('../src/components/metro/tile-sizing');
 

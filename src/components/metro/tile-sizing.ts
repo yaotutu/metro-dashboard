@@ -1,6 +1,8 @@
 import { isSameSpan, parseTileDimensions, type MetroSizeOption, type TileDimensions, type TileSpan } from './types';
 
-export const crossTracks = 4;
+import { crossTracks } from '@metro-dashboard/plugin-sdk';
+
+export { crossTracks };
 export type TileProfile = 'portrait' | 'compact-portrait' | 'landscape';
 
 export function tileDimensionsFor(span: TileSpan, profile: TileProfile): TileDimensions {

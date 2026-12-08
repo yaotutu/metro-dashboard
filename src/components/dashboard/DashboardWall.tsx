@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MetroStart, ToastStack, WpProgress, type MetroEntry } from '@/components/metro';
 import { diffToastEvents, type ToastEvent } from '@/lib/dashboard/toasts';
 import { TileContent } from '@/components/tile-views/TileContent';
-import type { TileSpec } from '@/lib/protocol/manifest';
+import type { TileSpec } from '@metro-dashboard/plugin-sdk';
 
 /**
  * The player: turns manifest tiles into the Start wall. Everything Start-screen-

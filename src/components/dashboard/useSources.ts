@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { parseSourcesPayload, type ManifestSource } from '@/lib/dashboard/manifests';
-import { sameJson } from '@/lib/protocol/manifest';
+import { sameJson } from '@metro-dashboard/plugin-sdk';
 
 export type SourcesState = {
   loading: boolean;

@@ -47,7 +47,7 @@ node .claude/skills/metro-tiles/scripts/metro-tiles.mjs init nas-cpu stat
 
 选择 `stat`、`gauge`、`chart`、`note` 或 `photo`。脚本拒绝覆盖现有插件或文档，并输出可复制的来源配置。骨架带有清楚标记的示例读数，接入真实数据后更新 `metadata` 和文档。
 
-1. 在 `plugins/<id>/index.ts` 默认导出 `defineCollectionPlugin(...)`。目录 ID 和 `metadata.id` 一致。必填 `metadata.supportedSizes`，列出插件所有配置均已验证的基准版式，整数倍由看板生成。骨架声明 `2×2`，接入后逐个验证要开放的规格。查 [插件契约](../../../src/lib/protocol/collection-plugin.ts) 和相近插件，沿用当前代码里的接口。
+1. 在 `plugins/<id>/index.ts` 默认导出 `defineCollectionPlugin(...)`。目录 ID 和 `metadata.id` 一致。必填 `metadata.supportedSizes`，列出插件所有配置均已验证的基准版式，整数倍由看板生成。骨架声明 `2×2`，接入后逐个验证要开放的规格。普通插件只导入 SDK、自己的文件、Node 内置模块或声明的依赖。查 [插件契约](../../../packages/plugin-sdk/src/collection-plugin.ts) 和相近插件，沿用当前代码里的接口。
 2. 实现 `collectTile({ signal, config, previous })`。普通模板返回 `{ template, title?, data }`。需要声明刷新周期或通知时，返回 `{ content, refreshMs?, notification? }`，其中 `content` 使用系统已定义的单磁贴内容块。另按当前契约实现 `collect`，复用同一采集逻辑。
 3. 在 `metadata.config` 声明参数，配置值使用非空字符串。请求向上游传递 `signal`，校验响应的类型、单位和业务范围。上游故障时抛出错误，让服务保留上次成功的快照。可用 `cacheMs` 控制服务器缓存，使用内容分支的 `refreshMs` 控制浏览器刷新。通知使用稳定的事件 ID。
 4. 在当前配置的 `sources` 添加 `{ plugin, app?, size?, tone?, mode?, config? }`。默认用仓库根目录的 `dashboard.config.json`，部署指定 `DASHBOARD_CONFIG` 时以该文件为准。生成注册表由构建命令处理。共享插件的参数说明和启用示例写到 `docs/plugins/<id>.md`，文档站用它生成插件导航。

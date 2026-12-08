@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import github from '../plugins/github';
-import { appPayloadToManifest } from '../src/lib/protocol/templates';
+import { appPayloadToManifest } from '@metro-dashboard/plugin-sdk';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 
 test('GitHub star increases announce once without changing tile identity', async (t) => {
@@ -44,7 +44,7 @@ test('several GitHub repositories can be configured as independent sources', () 
 
 
 test('registered plugin options reject unknown and missing fields', async () => {
-  const { validatePluginConfig } = await import('../src/lib/protocol/collection-plugin');
+  const { validatePluginConfig } = await import('@metro-dashboard/plugin-sdk');
   assert.doesNotThrow(() => validatePluginConfig(github.metadata, { repo: 'example/project' }));
   assert.throws(() => validatePluginConfig(github.metadata, {}), /github: config.repo/);
   assert.throws(() => validatePluginConfig(github.metadata, { repo: 'example/project', token: 'unexpected' }), /unknown config field token/);

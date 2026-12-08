@@ -17,6 +17,7 @@ function init(id, template) {
   if (!/^[a-z][a-z0-9-]{0,39}$/.test(id ?? '') || !Object.hasOwn(examples, template)) {
     throw new Error('用法：init <plugin-id> <stat|gauge|chart|note|photo>');
   }
+  if (id === 'push') throw new Error('push 是系统内置插件 ID');
   const folder = resolve(root, 'plugins', id);
   const source = resolve(folder, 'index.ts');
   const doc = resolve(root, 'docs/plugins', `${id}.md`);
@@ -24,7 +25,7 @@ function init(id, template) {
 
   const registration = { plugin: id, size: 'square' };
   const example = JSON.stringify(examples[template], null, 2).replaceAll('\n', '\n    ');
-  const code = `import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
+  const code = `import { defineCollectionPlugin } from '@metro-dashboard/plugin-sdk';
 
 async function collectTile() {
   // 替换成真实上游采集逻辑，示例数据仅用于验证接入。

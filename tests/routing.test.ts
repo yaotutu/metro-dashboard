@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import magpieRouting, { magpieRoutingManifest } from '../plugins/magpie-routing';
 import { toRoutingTrace } from '../plugins/magpie-routing/upstream';
-import { parseManifest } from '../src/lib/protocol/manifest';
+import { parseManifest } from '@metro-dashboard/plugin-sdk';
 import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
 import { agentGlyph, AGENT_GLYPHS } from '../src/components/tile-views/custom/magpie-routing/agentGlyphs';
 import { modelLabel, MODEL_LABELS } from '../src/components/tile-views/custom/magpie-routing/modelLabels';

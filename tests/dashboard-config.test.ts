@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_SOURCES } from '../src/lib/protocol/manifest';
+import { MAX_SOURCES } from '@metro-dashboard/plugin-sdk';
 import { resolveDashboardConfig, resolveSourceUrl } from '../src/lib/server/dashboard-config';
 
 const COLLECTOR_URL = 'http://legacy-source.test/manifest';

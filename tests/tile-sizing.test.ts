@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clusterDimensions, sizeChoicesFor, tileDimensionsFor } from '../src/components/metro/tile-sizing';
-import { templateSizeOptions } from '../src/lib/protocol/templates';
+import { templateSizeOptions } from '@metro-dashboard/plugin-sdk';
 import { tileSizes } from '../src/components/metro/types';
 
 const { small, square, wide, tall } = tileSizes;

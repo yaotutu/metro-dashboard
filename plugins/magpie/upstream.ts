@@ -6,7 +6,7 @@
  *   GET {MAGPIE_URL}/v1/magpie/accounts  账号清单（含被关掉的账号）
  *   GET {MAGPIE_URL}/v1/magpie/usage     近 30 天用量统计 + 按日序列
  */
-import type { QuotaAccount, QuotaWindow } from '../_shared/quota';
+import type { QuotaAccount, QuotaWindow } from '@metro-dashboard/quota-data';
 
 export type UsageSummary = {
   periodLabel: string;

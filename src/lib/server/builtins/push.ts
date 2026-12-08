@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
-import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
-import { loadPushRecord, pushStateFile, readPushSlots, recordIsFresh } from '../../src/lib/server/push-tiles';
+import { asSingleTileContent, defineCollectionPlugin } from '@metro-dashboard/plugin-sdk';
+import { loadPushRecord, pushStateFile, readPushSlots, recordIsFresh } from '../push-tiles';
 
 /** 盯着状态文件的间隔：一秒之内就能看出有人推了新磁砖。 */
 const WATCH_MS = 500;
@@ -15,7 +15,7 @@ export default defineCollectionPlugin({
     id: 'push', title: 'Push Tiles', description: 'Show tiles updated through the push API.', kind: 'builtin', config: { slot: { description: 'Select the content for this tile.', required: true } }, environment: ['PUSH_TILES_CONFIG', 'PUSH_STATE_FILE'],
   },
   cacheMs: 5_000,
-  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+  async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
     const slot = readPushSlots().find(entry => entry.id === context.config?.slot);
     const record = slot && loadPushRecord(slot.id);
     const tile = slot && record && recordIsFresh(slot, record) ? record.tile : undefined;

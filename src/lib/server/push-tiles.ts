@@ -11,8 +11,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { tileIcons, tileTones, type TileIcon, type TileSpan, type TileTone } from '../../components/metro/types';
-import { parseSpan, parseTileNotification, type TileSpec } from '../protocol/manifest';
-import { appPayloadToManifest, tileTemplateCatalog, withDefaultSize, type TileTemplateId } from '../protocol/templates';
+import { parseSpan, parseTileNotification, type TileSpec, appPayloadToManifest, tileTemplateCatalog, withDefaultSize, type TileTemplateId } from '@metro-dashboard/plugin-sdk';
 
 export type PushAppearance = {
   template?: TileTemplateId;

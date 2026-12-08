@@ -1,7 +1,5 @@
-import { tileSizes } from '../../src/components/metro/types';
-import { asSingleTileContent, defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
-import type { MetroManifest } from '../../src/lib/protocol/manifest';
-import { quotaTiles, type QuotaAccount } from '../_shared/quota';
+import { tileSizes, asSingleTileContent, defineCollectionPlugin, type MetroManifest } from '@metro-dashboard/plugin-sdk';
+import { quotaTiles, type QuotaAccount } from '@metro-dashboard/quota-data';
 import { readGoogle } from './upstream';
 
 const isGemini = (name: string) => /^Gemini\b/i.test(name);
@@ -27,7 +25,7 @@ export default defineCollectionPlugin({
     id: 'google', title: 'Google Quotas', description: 'Read Google model quotas using Antigravity credentials.', kind: 'integration', config: { account: { description: 'Select the content for this tile.', required: true } }, environment: ['GOOGLE_TOKEN_FILE', 'GOOGLE_QUOTA_URL', 'GOOGLE_ANTIGRAVITY_UA', 'AGY_BIN'],
   },
   timeoutMs: 65_000,
-  async collectTile(context): Promise<import('../../src/lib/protocol/collection-plugin').PluginTileContent> {
+  async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
     const tile = (await this.collect(context)).tiles.find(entry => entry.content.block === 'meters' && entry.content.title === context.config?.account);
     if (!tile) return { content: { block: 'text', title: 'google', text: '暂时没有此项内容' } };
     return { content: asSingleTileContent(tile.content), notification: tile.notification };

@@ -1,8 +1,5 @@
-import { tileSizes, tileTones, type TileIcon, type TileTone } from '../../src/components/metro/types';
-import { defineCollectionPlugin } from '../../src/lib/protocol/collection-plugin';
-import type { MetroManifest, TileSpec } from '../../src/lib/protocol/manifest';
-import { templateSizeOptions } from '../../src/lib/protocol/templates';
-import { quotaTiles, type QuotaAccount } from '../_shared/quota';
+import { tileSizes, tileTones, type TileIcon, type TileTone, defineCollectionPlugin, type MetroManifest, type TileSpec, templateSizeOptions } from '@metro-dashboard/plugin-sdk';
+import { quotaTiles, type QuotaAccount } from '@metro-dashboard/quota-data';
 import { readMagpie, readMagpieSelection, type UsageSummary } from './upstream';
 
 const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {

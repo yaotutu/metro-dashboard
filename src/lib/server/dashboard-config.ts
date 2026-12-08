@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { MAX_SOURCES } from '../protocol/manifest';
+import { MAX_SOURCES } from '@metro-dashboard/plugin-sdk';
 import { parseSourcePresentation, type SourcePresentation } from '../protocol/tile-layout';
 
 type SourceMode = 'page' | 'tile';
