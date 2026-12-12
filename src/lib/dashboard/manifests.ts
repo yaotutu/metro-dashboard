@@ -1,10 +1,11 @@
 import { appPayloadToManifest, MAX_SOURCES, sameJson, unwrapManifestPayload, type MetroManifest, type TileSpec } from '@metro-dashboard/plugin-sdk';
-import { applyTileLayout, parseSourcePresentation, type SourcePresentation } from '../protocol/tile-layout';
+import { applyTileLayout, parseSourcePresentation, parseWallLayoutSnapshot, type WallLayoutSnapshot, type SourcePresentation } from '@metro-dashboard/plugin-sdk';
 
 /** Public source metadata. The server keeps plugin IDs and upstream URLs private. */
 export type ManifestSource = {
   /** Stable prefix for tile ids; keeps saved arrangements stable across refreshes. */
   id: string;
+  revision?: string;
   /** json (default) or js — an ES module whose default export (or export function) returns a manifest or app payload. */
   format?: 'json' | 'js';
 } & SourcePresentation;
@@ -14,7 +15,7 @@ export type ManifestSource = {
  * defense in depth. The upstream url is dropped on purpose: product sources are
  * fetched server-side, and the browser must not be handed a direct line to them.
  */
-export function parseSourcesPayload(raw: unknown): { title?: string; sources: readonly ManifestSource[] } | null {
+export function parseSourcesPayload(raw: unknown): { title?: string; sources: readonly ManifestSource[]; layout?: WallLayoutSnapshot } | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const w = raw as Record<string, unknown>;
   if (!Array.isArray(w.sources)) return null;
@@ -22,13 +23,14 @@ export function parseSourcesPayload(raw: unknown): { title?: string; sources: re
   for (const entry of w.sources) {
     if (typeof entry !== 'object' || entry === null) continue;
     const source = entry as Record<string, unknown>;
-    const { id, format } = source;
+    const { id, format, revision } = source;
     if (typeof id !== 'string' || !id) continue;
-    sources.push({ id, format: format === 'js' ? 'js' : 'json', ...parseSourcePresentation(source) });
+    sources.push({ id, format: format === 'js' ? 'js' : 'json', ...(typeof revision === 'string' ? { revision } : {}), ...parseSourcePresentation(source) });
     if (sources.length >= MAX_SOURCES) break;
   }
   if (!sources.length && w.sources.length) return null;
-  return { ...(typeof w.title === 'string' && w.title ? { title: w.title } : {}), sources };
+  const layout = parseWallLayoutSnapshot(w.layout);
+  return { ...(layout ? { layout } : {}), ...(typeof w.title === 'string' && w.title ? { title: w.title } : {}), sources };
 }
 
 /**

@@ -1,29 +1,18 @@
 # 架构
 
-看板是一个 Next.js 应用，使用一个 Node 进程监听 `0.0.0.0:17342`。同一进程提供页面、静态资源、数据 API 和采集插件。插件可访问本机服务或网络上游。浏览器只请求看板的同源接口。
+页面服务和插件端分别构建、部署。页面服务监听公开端口 `17342`，负责磁贴展示、静态资源和同源 API 转发。插件端默认监听内部端口 `17343`，负责安装、授权、采集、来源配置和快照。
 
-启动、添加来源和排查磁贴见 [看板使用与数据接入](./data-sources.md)。
+浏览器只请求页面的同源接口。页面把来源列表、快照和推送交给插件端处理。插件启用或升级后，页面在下一次同步时发现来源变化，磁贴模板可继续使用原来的页面版本。
 
-```text
-浏览器                   看板服务                         数据源
-  ├── / ───────────────→ 页面与磁贴组件
-  ├── /api/sources ────→ dashboard.config.json
-  ├── /api/feed/<id> ──→ 插件快照 ──→ plugins/<id>/ ────→ 上游接口或本地数据
-  ├── /api/feed/stream ──────→ SSE 推送（整墙共用一条连接）
-  │                    └ URL 代理 ──────────────────────→ 已登记的 JSON 源
-  ├── /api/module/<id> → ES 模块代理 ────────────────────→ 已登记的模块源
-  └── /photos/... ─────→ public/photos/ 中的静态图片
-```
-
-生产执行 `pnpm build` 和 `pnpm start`，开发执行 `pnpm dev`。两种模式使用同一个端口。`DASHBOARD_CONFIG` 可指定独立配置，服务凭证由启动环境或根目录 `.env.local` 提供。自定义配置和环境文件留在部署目录。
+启动步骤和配置见 [快速开始](./getting-started.md)。两个服务通过 HTTP API v1 和 `@metro-dashboard/plugin-sdk` 共用契约。
 
 ## 代码入口
 
 | 想了解什么 | 从哪里读 |
 | --- | --- |
 | 默认启用哪些来源、整页与追加磁贴怎么排 | [dashboard.config.json](https://github.com/yaotutu/metro-dashboard/blob/main/dashboard.config.json) |
-| 新目录怎样加入构建、插件需要实现什么 | [注册表生成器](https://github.com/yaotutu/metro-dashboard/blob/main/scripts/generate-plugins.mjs)、[CollectionPlugin](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/collection-plugin.ts) |
-| 路由怎样找到源、插件怎样采集和缓存 | [配置解析](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/dashboard-config.ts)、[源分发与 HTTP 代理](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/source-feed.ts)、[插件快照](https://github.com/yaotutu/metro-dashboard/blob/main/src/lib/server/plugin-feed.ts) |
+| 新目录怎样加入构建、插件需要实现什么 | [插件打包脚本](https://github.com/yaotutu/metro-dashboard/blob/main/scripts/pack-plugins.mjs)、[CollectionPlugin](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/collection-plugin.ts) |
+| 路由怎样找到源、插件怎样采集和缓存 | [配置解析](https://github.com/yaotutu/metro-dashboard/blob/main/apps/plugins/src/dashboard-config.ts)、[源分发与 HTTP 代理](https://github.com/yaotutu/metro-dashboard/blob/main/apps/plugins/src/source-feed.ts)、[插件快照](https://github.com/yaotutu/metro-dashboard/blob/main/apps/plugins/src/plugin-feed.ts) |
 | 收到数据后怎样选模板、刷新和渲染 | [模板目录](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/templates.ts)、[客户端轮询](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/useManifests.ts)、[看板渲染](https://github.com/yaotutu/metro-dashboard/blob/main/src/components/dashboard/DashboardWall.tsx) |
 
 浏览器按源 ID 获取快照和保存布局。默认配置中，`routing` 运行路由插件，`quota` 是一条 Google 额度来源，其他额度各有自己的源 ID。时间、天气、GitHub 和照片也各自占一条来源。
@@ -54,7 +43,7 @@
 
 插件还可以实现 `subscribe(notify)`：上游会推数据时用它打开一条通道，数据一变就调用 `notify`，看板随即重读该插件并把新快照推给正在看的浏览器。返回的函数负责收尾（断连接、停定时器）。没有 `subscribe` 的插件只靠轮询，行为和从前一样。
 
-`pnpm build` 和 `pnpm dev` 扫描插件目录，生成带字面量动态导入的服务端注册表。插件随 Next.js 构建打包，配置启用后才会在请求时加载。增加一个使用现有模板的插件只涉及插件目录和启用配置。插件是随应用构建的受信任代码，与看板共享进程和权限。新增代码需要重新构建，切换已有插件是否启用可热加载配置。
+页面端编译只需要 SDK。插件端从自己的安装目录加载每个 npm 包，普通包在单独的 Node 进程内执行。官方目录与自定义目录使用同一套权限声明和管理 API。
 
 ## 插件 SDK
 
@@ -62,7 +51,7 @@
 
 插件自己的上游认证、请求和业务字段留在插件目录。依赖边界测试禁止普通插件直接导入看板源码或其他插件目录。HTTP 推送需要看板的槽位存储，由 `src/lib/server/builtins/push.ts` 提供；配置仍使用 `"plugin": "push"`。
 
-开发时在仓库根执行 `pnpm packages:build` 可单独编译工作区包。当前构建继续生成静态插件注册表。
+开发时在仓库根执行 `pnpm packages:build` 可单独编译工作区包。插件从 npm 安装记录动态加载。官方目录和管理员添加的来源使用同一个安装器。
 
 ## 插件尺寸声明
 

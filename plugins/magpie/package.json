@@ -1,0 +1,21 @@
+{
+  "name": "@metro-dashboard/magpie",
+  "version": "0.1.2",
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": {
+    "@metro-dashboard/plugin-sdk": "0.1.0",
+    "@metro-dashboard/quota-data": "0.1.0"
+  },
+  "metro": {
+    "id": "magpie",
+    "apiVersion": 1,
+    "permissions": {
+      "network": true,
+      "environment": [
+        "MAGPIE_URL"
+      ]
+    }
+  },
+  "description": "Magpie 额度"
+}

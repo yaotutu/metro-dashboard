@@ -1,0 +1,22 @@
+{
+  "name": "@metro-dashboard/weather",
+  "version": "0.1.1",
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": {
+    "@metro-dashboard/plugin-sdk": "0.1.0"
+  },
+  "metro": {
+    "id": "weather",
+    "apiVersion": 1,
+    "permissions": {
+      "network": true
+    },
+    "exampleConfig": {
+      "name": "上海",
+      "latitude": "31.23",
+      "longitude": "121.47"
+    }
+  },
+  "description": "天气"
+}

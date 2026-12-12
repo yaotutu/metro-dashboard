@@ -1,0 +1,163 @@
+.admin-page {
+  --panel: color-mix(in srgb, var(--canvas) 92%, var(--ink));
+  --raised: color-mix(in srgb, var(--canvas) 86%, var(--ink));
+  --border: color-mix(in srgb, var(--canvas) 74%, var(--ink));
+  --hover: color-mix(in srgb, var(--accent) 22%, var(--panel));
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 15px;
+}
+.admin-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 24px 16px;
+  background: var(--panel);
+  border-inline-end: 1px solid var(--border);
+  overflow: auto;
+}
+.admin-brand, .admin-wallLink, .admin-sidebar button, .admin-sidebar nav a, .admin-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-brand { padding: 0 8px; white-space: nowrap; }
+.admin-brand svg { color: var(--series); }
+.admin-sidebar nav { display: grid; gap: 4px; }
+.admin-sidebar nav :is(button, a) { width: 100%; justify-content: flex-start; border: 1px solid transparent; }
+.admin-sidebar nav a { padding: 7px 11px; border-radius: 3px; white-space: nowrap; }
+.admin-sidebar nav a:hover { background: var(--hover); }
+.admin-sidebar nav [aria-current='page'] { background: var(--hover); border-inline-start-color: var(--series); }
+.admin-wallLink { margin-top: auto; padding: 8px; color: var(--muted); }
+.admin-wallLink:hover { color: var(--ink); }
+
+.admin-content {
+  --content-padding: clamp(20px, 4vw, 56px);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--content-padding);
+}
+.admin-heading { margin-block-end: 24px; }
+.admin-page h1 { font-size: clamp(24px, 3vw, 36px); font-weight: 600; line-height: 1.2; }
+.admin-page :is(h2, h3) { font-size: 17px; font-weight: 600; }
+.admin-status:empty { display: none; }
+.admin-status { margin-block: 12px; color: var(--muted); }
+.admin-page :is(ul, ol) { padding: 0; margin: 0; list-style: none; background: var(--panel); border: 1px solid var(--border); }
+.admin-page :is(ul, ol):empty { display: none; }
+.admin-page li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; }
+.admin-page li + li { border-top: 1px solid var(--border); }
+.admin-page li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.admin-page small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.admin-page form, .admin-page label { display: grid; gap: 8px; min-width: 0; }
+.admin-page form { gap: 16px; }
+.admin-page :is(input, textarea, select, button) { min-width: 0; border: 1px solid var(--border); padding: 7px 11px; background: var(--panel); color: inherit; border-radius: 3px; }
+.admin-page :is(input, textarea) { width: 100%; }
+.admin-page textarea { resize: vertical; }
+.admin-page button { cursor: pointer; white-space: nowrap; }
+.admin-page button:hover:enabled { background: var(--hover); }
+.admin-page button:disabled { opacity: .48; cursor: default; }
+.admin-page button.admin-primary { background: var(--accent); color: white; border-color: transparent; justify-self: start; }
+.admin-page button.admin-primary:hover:enabled { background: color-mix(in srgb, var(--accent) 85%, white); }
+.admin-panel { align-self: start; background: var(--panel); border: 1px solid var(--border); padding: 20px; }
+.admin-split:not([hidden]) { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); }
+.admin-page .admin-search { display: flex; margin-bottom: 12px; color: var(--muted); }
+.admin-actions, .admin-layoutFooter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-layoutFooter { position: sticky; bottom: 0; margin-top: 12px; padding: 12px 0; background: var(--canvas); }
+.admin-previewToolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.admin-orientation { display: inline-flex; gap: 4px; }
+.admin-orientation button, .admin-moveActions button { display: inline-flex; align-items: center; gap: 6px; }
+.admin-orientation button[aria-pressed='true'] { background: var(--hover); border-color: var(--series); }
+.admin-previewStage { position: relative; display: grid; justify-items: center; background: var(--panel); border: 1px solid var(--border); padding: 12px; }
+.admin-previewStage iframe { display: block; border: 1px solid var(--border); width: 100%; aspect-ratio: 16 / 10; background: var(--canvas); }
+.admin-previewStage[data-portrait='false'] iframe {
+  /* Leave room for the editor heading, toolbar, stage padding, and apply controls. */
+  max-width: calc(max(140px, 100dvh - 200px - 2 * var(--content-padding)) * 16 / 10);
+}
+.admin-previewStage[data-portrait='true'] iframe { max-width: 340px; aspect-ratio: 3 / 5; }
+.admin-previewStage > p { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 12px; background: var(--panel); pointer-events: none; }
+.admin-layoutStatus { color: var(--muted); }
+.admin-previewWall [data-widget-id] { cursor: pointer; }
+.admin-previewWall [data-widget-id][draggable='true'] { cursor: grab; }
+.admin-previewWall .toast { display: none; }
+.admin-previewWall [data-widget-id] * { pointer-events: none; }
+
+@media (max-width: 920px) {
+  .admin-split:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .admin-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .admin-sidebar { gap: 10px; padding: 12px; border-inline-end: 0; border-bottom: 1px solid var(--border); }
+  .admin-sidebar nav { display: flex; overflow: auto; }
+  .admin-sidebar nav :is(button, a) { flex: 0 0 auto; width: auto; }
+  .admin-wallLink { padding: 0 8px; }
+}
+
+.admin-sourceSettings { display: grid; gap: 16px; min-width: 0; }
+.admin-sourceSettings details > label { margin-block-start: 10px; }
+.admin-sourceSettings summary { cursor: pointer; color: var(--muted); }
+
+.admin-sourceField { display: grid; gap: 8px; }
+.admin-sourceField button { justify-self: start; }
+.admin-draftTile { container-type: inline-size; }
+.admin-draftTile > .metro-tile {
+  --type-unit: calc(100cqw / var(--preview-columns));
+  width: 100%;
+  aspect-ratio: var(--preview-columns) / var(--preview-rows);
+}
+
+.admin-sourceSettings details > .admin-sourceField { margin-block-start: 12px; }
+
+.admin-tileManager { display: grid; gap: 16px; }
+.admin-tileToolbar { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
+.admin-tileToolbar > label { width: min(100%, 360px); }
+.admin-tileToolbar select { width: 100%; }
+.admin-tileToolbar summary { padding: 8px 0; cursor: pointer; color: var(--muted); }
+.admin-tileToolbar form { margin-top: 8px; }
+.admin-tileDetail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.admin-addPreview { display: grid; gap: 12px; min-width: 0; }
+.admin-addPreview > p { color: var(--muted); }
+.admin-addPreview .admin-draftTile { width: min(100%, 420px); justify-self: center; }
+
+@media (max-width: 760px) {
+  .admin-tileDetail { grid-template-columns: minmax(0, 1fr); }
+}
+
+.admin-page input.admin-resetSpan { width: auto; margin-inline-end: 6px; }
+
+.admin-pluginManager, .admin-pluginInstaller { display: grid; gap: 14px; }
+.admin-pluginHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-pluginInstaller summary { cursor: pointer; color: var(--muted); }
+.admin-pluginInstaller details form { margin-top: 12px; }
+
+.admin-addMenu { position: relative; }
+.admin-tileToolbar .admin-addMenu > summary {
+  list-style: none;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: var(--accent);
+  color: white;
+}
+.admin-addMenu > summary::-webkit-details-marker { display: none; }
+.admin-addChoices {
+  position: absolute;
+  z-index: 2;
+  min-width: 180px;
+  max-height: min(52dvh, 360px);
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+}
+.admin-addChoices button { text-align: start; }
+
+.admin-pluginCredential form { margin-top: 12px; }

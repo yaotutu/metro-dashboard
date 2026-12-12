@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadManifest, mergeTiles, parseSourcesPayload, payloadToManifest } from '../src/lib/dashboard/manifests';
 import { sameJson, type TileSpec } from '@metro-dashboard/plugin-sdk';
-import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
+import { resolveDashboardConfig } from '../apps/plugins/src/dashboard-config';
 
 const span = { columns: 2, rows: 2 };
 const tile = (id: string, value: string): TileSpec => ({ id, span, tone: 'accent', content: { block: 'text', title: id, text: value } });

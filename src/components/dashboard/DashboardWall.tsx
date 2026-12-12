@@ -88,7 +88,7 @@ export function DashboardWall({ tiles, title, loading = false, failed = false, p
       <ToastStack items={toastQueue} onDismiss={dismissToast} onActivate={activateToast} />
       <MetroStart
         entries={tiles}
-        storageKey="dashboard.start.layout.v1"
+        storageKey={null}
         packing={packing}
         title={title}
         paused={paused}

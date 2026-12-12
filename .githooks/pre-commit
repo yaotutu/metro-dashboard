@@ -2,11 +2,14 @@
 set -eu
 
 # Validate plugin declarations against the same staged files that will be committed.
-set -- plugins docs/plugins packages package.json pnpm-workspace.yaml pnpm-lock.yaml src/lib/server/builtins scripts/generate-plugins.mjs tests/plugin-sizes.test.ts tests/tile-boundaries.test.ts dashboard.config.json examples/showcase/dashboard.json
-if ! git diff --cached --quiet -- "$@"; then
+set -- plugins docs/plugins packages package.json pnpm-workspace.yaml pnpm-lock.yaml apps/plugins/src scripts/generate-plugins.mjs tests/plugin-sizes.test.ts tests/tile-boundaries.test.ts examples/showcase/dashboard.json
+if ! git diff --cached --quiet -- "$@" dashboard.config.json; then
   if ! git diff --quiet -- "$@" || [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; then
     echo '插件尺寸检查需要暂存相关文件的全部改动。' >&2
     exit 1
   fi
-  pnpm test
+  fixture=$(mktemp)
+  trap 'unlink "$fixture"' EXIT
+  git show :dashboard.config.json > "$fixture"
+  METRO_TEST_DASHBOARD_CONFIG="$fixture" pnpm test
 fi

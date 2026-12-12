@@ -4,17 +4,23 @@
   "private": true,
   "scripts": {
     "plugins:generate": "pnpm packages:build && node scripts/generate-plugins.mjs",
-    "dev": "pnpm plugins:generate && next dev -H 0.0.0.0 -p 17342",
-    "build": "pnpm plugins:generate && next build",
+    "dev": "pnpm sdk:build && next dev -H 0.0.0.0 -p 17342",
+    "build": "pnpm sdk:build && next build",
     "start": "next start -H 0.0.0.0 -p 17342",
     "lint": "eslint",
     "typecheck": "pnpm plugins:generate && tsc --noEmit",
     "test": "pnpm plugins:generate && dir=$(mktemp -d) && tsc --target ES2022 --module commonjs --esModuleInterop --skipLibCheck --outDir \"$dir\" tests/*.ts && NODE_PATH=\"$PWD/node_modules\" node --test \"$dir\"/tests/*.test.js",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm plugins:build",
     "docs:dev": "vitepress dev docs --host 0.0.0.0 --port 5174 --strictPort",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs --host 0.0.0.0 --port 4175 --strictPort",
-    "packages:build": "pnpm --filter \"./packages/*\" build"
+    "packages:build": "pnpm --filter \"./packages/*\" build",
+    "sdk:build": "pnpm --filter @metro-dashboard/plugin-sdk build",
+    "plugins:build": "pnpm packages:build && tsc -p apps/plugins/tsconfig.json",
+    "plugins:start": "node --env-file-if-exists=.env.local apps/plugins/dist/main.js",
+    "plugins:dev": "pnpm plugins:build && pnpm plugins:start",
+    "plugins:pack": "pnpm packages:build && node scripts/pack-plugins.mjs",
+    "plugins:seed": "node --env-file-if-exists=.env.local apps/plugins/dist/main.js --seed"
   },
   "dependencies": {
     "lucide-react": "^1.76.0",
@@ -23,8 +29,7 @@
     "react-dom": "19.3.0",
     "react-is": "19.3.0",
     "recharts": "^3.11.0",
-    "@metro-dashboard/plugin-sdk": "workspace:*",
-    "@metro-dashboard/quota-data": "workspace:*"
+    "@metro-dashboard/plugin-sdk": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -35,7 +40,8 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vitepress": "1.6.4"
+    "vitepress": "1.6.4",
+    "@metro-dashboard/quota-data": "workspace:*"
   },
   "packageManager": "pnpm@12.10.1"
 }

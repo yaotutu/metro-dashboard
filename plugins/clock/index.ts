@@ -19,8 +19,8 @@ export default defineCollectionPlugin({
     description: 'Display device time in a configured time zone.',
     kind: 'builtin',
     config: {
-      timeZone: { description: 'IANA time zone. Defaults to Asia/Shanghai.' },
-      title: { description: 'Optional label for the clock.' },
+      timeZone: { label: '时区', default: 'Asia/Shanghai', description: '填写 IANA 时区，例如 Asia/Shanghai。' },
+      title: { label: '显示标题', description: '可为时钟设置自定义名称。' },
     },
   },
   cacheMs: refreshMs,

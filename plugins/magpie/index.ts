@@ -1,6 +1,6 @@
 import { tileSizes, tileTones, type TileIcon, type TileTone, defineCollectionPlugin, type MetroManifest, type TileSpec, templateSizeOptions } from '@metro-dashboard/plugin-sdk';
 import { quotaTiles, type QuotaAccount } from '@metro-dashboard/quota-data';
-import { readMagpie, readMagpieSelection, type UsageSummary } from './upstream';
+import { discoverMagpieChoices, readMagpie, readMagpieSelection, type UsageSummary } from './upstream';
 
 const statStyle: Partial<Record<string, { tone: TileTone; icon: TileIcon }>> = {
   '费用': { tone: 'orange', icon: 'cost' },
@@ -86,7 +86,13 @@ function usageTiles({ stats, series, periodLabel }: UsageSummary): TileSpec[] {
 export default defineCollectionPlugin({
   metadata: {
     supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
-    id: 'magpie', title: 'Magpie Quotas', description: 'Read account quotas from a Magpie gateway.', kind: 'integration', config: { modelId: { description: 'Exact model ID from the Magpie model catalog.' }, accountId: { description: 'Unique ID from the Magpie account list.' } }, environment: ['MAGPIE_URL'],
+    id: 'magpie', title: 'Magpie Quotas', description: 'Read account quotas from a Magpie gateway.', kind: 'integration', config: {
+      modelId: { label: '模型 ID', modeLabel: '按模型', description: '查看模型所用提供方的账号额度。', discoverable: true },
+      accountId: { label: '账号 ID', modeLabel: '按账号', description: '查看指定账号的额度。', discoverable: true },
+    }, chooseOne: ['modelId', 'accountId'], environment: ['MAGPIE_URL'],
+  },
+  async discoverChoices({ field, signal }) {
+    return discoverMagpieChoices(field, signal);
   },
   async collectTile({ signal, config }) {
     const modelId = typeof config?.modelId === 'string' ? config.modelId.trim() : undefined;

@@ -63,16 +63,31 @@ export function showcaseManifest(now: number, language: 'zh' | 'en' = 'zh'): Met
 export default defineCollectionPlugin({
   metadata: {
     supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
-    id: 'showcase', title: 'Showcase', description: 'Display animated tiles driven by simulated data.', kind: 'demo', config: { scene: { description: 'Select the content for this tile.', required: true } }, environment: ['SHOWCASE_LANGUAGE'],
+    id: 'showcase', title: 'Showcase', description: 'Display animated tiles driven by simulated data.', kind: 'demo', config: {
+      scene: {
+        label: '示例场景', description: '从演示内容中选择一块磁贴。', type: 'select', required: true, default: 'routing',
+        choices: showcaseManifest(0).tiles.map(({ id, content }) => ({
+          value: id,
+          label: content.block === 'value' ? content.caption ?? id : content.block === 'cluster' ? content.label : content.title,
+        })),
+      },
+      language: {
+        label: '显示语言', description: '留空时使用插件服务的默认语言。', type: 'select',
+        choices: [{ value: 'zh', label: '简体中文' }, { value: 'en', label: 'English' }],
+      },
+    }, environment: ['SHOWCASE_LANGUAGE'],
   },
   cacheMs: 0,
   async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
-    const manifest = await this.collect();
+    const manifest = await this.collect(context);
     const tile = manifest.tiles.find(entry => entry.id === context.config?.scene);
     if (!tile) return { content: { block: 'text', title: 'showcase', text: '暂时没有此项内容' } };
     return { content: asSingleTileContent(tile.content), notification: tile.notification, refreshMs: 5000 };
   },
-  async collect() { return showcaseManifest(Date.now(), process.env.SHOWCASE_LANGUAGE === 'en' ? 'en' : 'zh'); },
+  async collect({ config }) {
+    const language = config?.language ?? process.env.SHOWCASE_LANGUAGE;
+    return showcaseManifest(Date.now(), language === 'en' ? 'en' : 'zh');
+  },
   subscribe(notify) {
     const interval = setInterval(notify, beat);
     return () => clearInterval(interval);

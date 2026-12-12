@@ -20,6 +20,7 @@ function init(id, template) {
   if (id === 'push') throw new Error('push 是系统内置插件 ID');
   const folder = resolve(root, 'plugins', id);
   const source = resolve(folder, 'index.ts');
+  const packageFile = resolve(folder, 'package.json');
   const doc = resolve(root, 'docs/plugins', `${id}.md`);
   if (existsSync(folder) || existsSync(doc)) throw new Error(`${id} 的插件目录或文档已经存在`);
 
@@ -67,22 +68,31 @@ export default defineCollectionPlugin({
 
   mkdirSync(folder);
   let sourceWritten = false;
+  let packageWritten = false;
   try {
     writeFileSync(source, code, { flag: 'wx' });
     sourceWritten = true;
+    const pkg = {
+      name: id, version: '0.1.0', main: 'index.js', type: 'commonjs', description: id,
+      dependencies: { '@metro-dashboard/plugin-sdk': '0.1.0' },
+      metro: { id, apiVersion: 1, permissions: {} },
+    };
+    writeFileSync(packageFile, JSON.stringify(pkg, null, 2) + '\n', { flag: 'wx' });
+    packageWritten = true;
     writeFileSync(doc, documentation, { flag: 'wx' });
   } catch (error) {
+    if (packageWritten) unlinkSync(packageFile);
     if (sourceWritten) unlinkSync(source);
     if (sourceWritten || !existsSync(source)) rmdirSync(folder);
     throw error;
   }
 
-  console.log(`已创建 plugins/${id}/index.ts 和 docs/plugins/${id}.md`);
+  console.log(`已创建 plugins/${id}/index.ts、package.json 和 docs/plugins/${id}.md`);
   console.log(`来源配置：${JSON.stringify(registration)}`);
 }
 
 function checkScope(base = 'HEAD') {
-  const paths = ['src/'];
+  const paths = ['src/', 'apps/plugins/', 'packages/plugin-sdk/'];
   const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
   const revision = git(['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`]).trim();
   const staged = git(['diff', '--cached', '--name-only', '--no-renames', '-z', revision, '--', ...paths]);

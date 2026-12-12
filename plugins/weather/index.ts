@@ -59,9 +59,9 @@ export default defineCollectionPlugin({
     description: 'Show current weather from Open-Meteo for a configured location.',
     kind: 'integration',
     config: {
-      latitude: { description: 'Latitude in decimal degrees.', required: true },
-      longitude: { description: 'Longitude in decimal degrees.', required: true },
-      name: { description: 'Display name of the location.' },
+      latitude: { label: '纬度', type: 'number', min: -90, max: 90, example: '31.23', description: '十进制度数，范围 −90 到 90。', required: true },
+      longitude: { label: '经度', type: 'number', min: -180, max: 180, example: '121.47', description: '十进制度数，范围 −180 到 180。', required: true },
+      name: { label: '地点名称', description: '磁贴上显示的地点名。' },
     },
   },
   cacheMs: refreshMs,

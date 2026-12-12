@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './plugins/plugins.css';
 @import '../components/metro/metro.css';
 @import '../components/tile-views/built-in/clock/view.css';
 @import '../components/tile-views/built-in/meters/view.css';

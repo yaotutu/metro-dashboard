@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import magpieRouting, { magpieRoutingManifest } from '../plugins/magpie-routing';
 import { toRoutingTrace } from '../plugins/magpie-routing/upstream';
 import { parseManifest } from '@metro-dashboard/plugin-sdk';
-import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
+import { resolveDashboardConfig } from '../apps/plugins/src/dashboard-config';
 import { agentGlyph, AGENT_GLYPHS } from '../src/components/tile-views/custom/magpie-routing/agentGlyphs';
 import { modelLabel, MODEL_LABELS } from '../src/components/tile-views/custom/magpie-routing/modelLabels';
 
@@ -144,7 +144,7 @@ test('Magpie 自己发的请求（记忆、后台任务）不进左列', () => {
 });
 
 test('the shipped wall registers the routing stage as its own source', () => {
-  const config = resolveDashboardConfig(JSON.parse(readFileSync('dashboard.config.json', 'utf8')));
+  const config = resolveDashboardConfig(JSON.parse(readFileSync(process.env.METRO_TEST_DASHBOARD_CONFIG ?? 'dashboard.config.json', 'utf8')));
   const source = config.sources.find(({ id }) => id === 'routing');
   assert.ok(source, 'the routing source is registered');
   assert.deepEqual(source.plugins, ['magpie-routing']);

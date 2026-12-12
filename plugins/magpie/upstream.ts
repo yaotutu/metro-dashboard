@@ -39,6 +39,8 @@ interface MagpieUsage {
   series?: { label?: string; time?: string; calls?: number }[];
 }
 
+type MagpieModel = { id?: string; owned_by?: string };
+
 /** One row of the account roster: which providers exist, and whether they are switched on. */
 interface MagpieAccountEntry {
   id?: string;
@@ -161,12 +163,26 @@ export async function readMagpie(signal: AbortSignal) {
   return { accounts, usage };
 }
 
+export async function discoverMagpieChoices(field: string, signal: AbortSignal) {
+  const roster = await getJson<{ data?: MagpieAccountEntry[] }>('/v1/magpie/accounts', signal);
+  if (!Array.isArray(roster?.data)) throw new Error('Magpie 未返回账号列表');
+  const active = roster.data.filter(entry => entry.on !== false && entry.provider);
+  if (field === 'accountId') return active.flatMap(({ id, providerName, provider }) =>
+    id ? [{ value: id, label: `${providerName || provider} · ${id}` }] : []);
+  const catalog = await getJson<{ data?: MagpieModel[] }>('/v1/models', signal);
+  if (!Array.isArray(catalog?.data)) throw new Error('Magpie 未返回模型目录');
+  const providers = new Set(active.map(({ provider }) => provider));
+  return catalog.data.flatMap(({ id, owned_by }) =>
+    id && owned_by && id.startsWith(owned_by + '/') && providers.has(owned_by)
+      ? [{ value: id, label: id }] : []);
+}
+
 export async function readMagpieSelection(selection: { modelId?: string; accountId?: string }, signal: AbortSignal) {
   const { modelId, accountId } = selection;
   type Result = { accountId?: string; error?: string; account: QuotaAccount | null };
   const fail = (error: string): Result[] => [{ error, account: null }];
   const [catalog, roster, quotas] = await Promise.all([
-    modelId ? getJson<{ data?: { id?: string; owned_by?: string }[] }>('/v1/models', signal) : null,
+    modelId ? getJson<{ data?: MagpieModel[] }>('/v1/models', signal) : null,
     getJson<{ data?: MagpieAccountEntry[] }>('/v1/magpie/accounts', signal),
     getJson<{ data?: MagpieQuotaEntry[] }>('/v1/magpie/quotas', signal),
   ]);

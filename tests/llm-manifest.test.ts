@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import google, { googleManifest } from '../plugins/google';
 import magpie, { magpieManifest } from '../plugins/magpie';
 import { switchedOffAccounts } from '../plugins/magpie/upstream';
-import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
+import { resolveDashboardConfig } from '../apps/plugins/src/dashboard-config';
 const account = (id: string, windows: { id: string; label: string; remainingFraction: number; resetsAt?: string }[], balance?: string) => ({
   id, name: id, windows, balance,
 });
@@ -94,7 +94,7 @@ test('Codex and Gemini have independent layout priorities and featured sizes', (
 });
 
 test('the shipped wall selects Magpie cards through the public plugin config', () => {
-  const { sources } = resolveDashboardConfig(JSON.parse(readFileSync('dashboard.config.json', 'utf8')));
+  const { sources } = resolveDashboardConfig(JSON.parse(readFileSync(process.env.METRO_TEST_DASHBOARD_CONFIG ?? 'dashboard.config.json', 'utf8')));
   assert.deepEqual(sources.filter(source => source.kind === 'plugin' && source.plugins.includes('magpie')).map(source => ({
     id: source.id, config: source.kind === 'plugin' ? source.config : undefined, size: source.size, tone: source.tone, tiles: source.tiles,
   })), [

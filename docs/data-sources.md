@@ -18,7 +18,7 @@
 - **App payload（默认推荐）**。业务方提供 `id`、`template` 和 `data`，看板用现有模板处理样式、动效和不同尺寸下的内容。
 - **Metro Manifest v1**。由数据源声明每块磁贴的尺寸、色相、可选尺寸和内容块。适合需要自定义整墙或单块磁贴展示的来源。看板仍负责网格排列、渲染和交互。
 
-数据由看板服务主动读取。HTTP 源返回 JSON 响应体，插件从 `collectTile()` 返回单块内容。例外是推送磁砖：项目内先占好槽位，外部系统用 `POST /api/push/<id>` 写入，见路线 C。`/api/feed/<id>` 是给浏览器读快照的 `GET` 接口，不接收业务写入。看板配置和上游 URL 只需在部署时登记，业务值放在 JSON 里。
+数据由插件端主动读取。HTTP 源返回 JSON 响应体，插件从 `collectTile()` 返回单块内容。例外是推送磁砖：项目内先占好槽位，外部系统用 `POST /api/push/<id>` 写入，见路线 C。`/api/feed/<id>` 是给浏览器读快照的 `GET` 接口，不接收业务写入。看板配置和上游 URL 只需在部署时登记，业务值放在 JSON 里。
 
 ## 路线 A：接一个 HTTP JSON 源
 
@@ -91,7 +91,7 @@ export default defineCollectionPlugin({
 { "plugin": "nas", "name": "NAS", "mode": "tile" }
 ```
 
-生产模式先停止旧实例，再用 `pnpm build` 和 `pnpm start` 启动。开发模式重启 `pnpm dev`。两种流程都会自动生成插件注册表。要在文档站目录中收录该插件，再添加 `docs/plugins/nas.md`，首行写 `# NAS`。
+为插件添加 npm 包清单与权限声明，执行 `pnpm plugins:pack`。然后在看板的插件管理页安装、配置并启用相应版本。要在文档站目录中收录该插件，再添加 `docs/plugins/nas.md`，首行写 `# NAS`。
 
 验证示例磁贴后，把示例读数换成真实上游数据。用 `defineCollectionPlugin` 声明插件 ID、元数据及可用参数，把请求、认证和字段转换留在插件目录，向上游请求传递 `collectTile({ signal })` 的取消信号。遇到上游故障时抛出错误，让看板保留上次成功的快照。 [插件契约](https://github.com/yaotutu/metro-dashboard/blob/main/packages/plugin-sdk/src/collection-plugin.ts) · [Magpie 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/magpie/) · [Google 示例](https://github.com/yaotutu/metro-dashboard/tree/main/plugins/google/)
 
@@ -234,7 +234,7 @@ App payload 和 Manifest 都可以在单块磁贴上添加可选的 `notificatio
 
 `id` 使用数据源原样返回的磁贴 ID。浏览器内部会拼成 `nas:storage` 来保存布局，配置里仍写 `storage`。也可以用 `{ "title": "NAS 存储" }` 精确匹配内容块的 `title`，一般优先使用 ID。清单只影响展示，插件仍可采集使用方暂时隐藏的数据。已保存在浏览器里的有效尺寸和位置可能覆盖新默认设置，可在编辑栏恢复默认排列后核对。
 
-配置按文件修改时间重新读取。改动已构建插件的启用状态、URL 或布局后，刷新页面即可验证，已打开的页面也会定期检查。新增插件或改插件代码后重新构建。`DASHBOARD_CONFIG` 可在启动时指定另一份 JSON 文件。
+配置按文件修改时间重新读取。改动已构建插件的启用状态、URL 或布局后，刷新页面即可验证，已打开的页面也会定期检查。新增插件或改插件代码后打包并安装新版插件。`DASHBOARD_CONFIG` 可在启动时指定另一份 JSON 文件。
 
 ## 接入后的检查顺序
 

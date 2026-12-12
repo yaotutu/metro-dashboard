@@ -2,17 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { parseSourcesPayload, type ManifestSource } from '@/lib/dashboard/manifests';
-import { sameJson } from '@metro-dashboard/plugin-sdk';
+import { defaultWallLayout, sameJson, type WallLayoutSnapshot } from '@metro-dashboard/plugin-sdk';
 
 export type SourcesState = {
   loading: boolean;
   failed: boolean;
   refreshKey: number;
   title: string;
+  layout: WallLayoutSnapshot;
   sources: readonly ManifestSource[];
 };
 
-const POLL_MS = 60_000;
+const POLL_MS = 10_000;
 const DEFAULT_TITLE = 'Metro Dashboard';
 
 /**
@@ -21,7 +22,7 @@ const DEFAULT_TITLE = 'Metro Dashboard';
  * polling. A steady config keeps the existing manifest subscriptions.
  */
 export function useSources(): SourcesState {
-  const [state, setState] = useState<SourcesState>({ loading: true, failed: false, refreshKey: 0, title: DEFAULT_TITLE, sources: [] });
+  const [state, setState] = useState<SourcesState>({ loading: true, failed: false, refreshKey: 0, title: DEFAULT_TITLE, sources: [], layout: defaultWallLayout });
   const latest = useRef(state);
 
   useEffect(() => {
@@ -33,10 +34,11 @@ export function useSources(): SourcesState {
     const apply = (next: Omit<SourcesState, 'refreshKey'>) => {
       const prev = latest.current;
       const sources = sameJson(prev.sources, next.sources) ? prev.sources : next.sources;
+      const layout = prev.layout.revision === next.layout.revision ? prev.layout : next.layout;
       const refreshKey = prev.refreshKey + (refreshOnSuccess && !next.failed ? 1 : 0);
       if (prev.loading === next.loading && prev.failed === next.failed
-        && prev.title === next.title && prev.sources === sources && prev.refreshKey === refreshKey) return;
-      latest.current = { ...next, sources, refreshKey };
+        && prev.title === next.title && prev.layout === layout && prev.sources === sources && prev.refreshKey === refreshKey) return;
+      latest.current = { ...next, sources, layout, refreshKey };
       setState(latest.current);
     };
 
@@ -49,7 +51,7 @@ export function useSources(): SourcesState {
         const parsed = parseSourcesPayload(await response.json());
         if (!parsed) throw new Error('bad sources payload');
         if (stopped) return;
-        apply({ loading: false, failed: false, title: parsed.title ?? DEFAULT_TITLE, sources: parsed.sources });
+        apply({ loading: false, failed: false, title: parsed.title ?? DEFAULT_TITLE, sources: parsed.sources, layout: parsed.layout ?? defaultWallLayout });
       } catch {
         if (!stopped) apply({ ...latest.current, loading: false, failed: true });
       } finally {

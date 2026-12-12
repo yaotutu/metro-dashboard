@@ -1,0 +1,15 @@
+{
+  "name": "@metro-dashboard/clock",
+  "version": "0.1.1",
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": {
+    "@metro-dashboard/plugin-sdk": "0.1.0"
+  },
+  "metro": {
+    "id": "clock",
+    "apiVersion": 1,
+    "permissions": {}
+  },
+  "description": "时间"
+}

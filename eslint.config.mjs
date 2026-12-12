@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "packages/*/dist/**",
+    "apps/*/dist/**",
+    ".metro-plugins/**",
     "build/**",
     "next-env.d.ts",
     "docs/.vitepress/cache/**",

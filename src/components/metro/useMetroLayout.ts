@@ -7,13 +7,14 @@ import type { MetroEntry, TileSpan } from './types';
 export const noTilePlacements: readonly TilePlacement[] = [];
 
 /** The Start screen arrangement a user edits by hand: order and sizes, persisted per browser under storageKey. */
-export function useMetroLayout(entries: readonly MetroEntry[], storageKey: string) {
-  const [saved, setSaved] = useState<MetroLayout>(() => loadSaved(typeof window === 'undefined' ? null : window.localStorage.getItem(storageKey)));
+export function useMetroLayout(entries: readonly MetroEntry[], storageKey: string | null) {
+  const [saved, setSaved] = useState<MetroLayout>(() => loadSaved(typeof window === 'undefined' || storageKey === null ? null : window.localStorage.getItem(storageKey)));
 
   // A wall that gained a tile outgrows the arrangement the user made by hand.
   const layout = useMemo(() => pruneStalePositions(saved, entries), [saved, entries]);
 
   useEffect(() => {
+    if (storageKey === null) return;
     try {
       const next = JSON.stringify(layout);
       if (window.localStorage.getItem(storageKey) !== next) window.localStorage.setItem(storageKey, next);
@@ -22,7 +23,7 @@ export function useMetroLayout(entries: readonly MetroEntry[], storageKey: strin
     }
   }, [layout, storageKey]);
 
-  const ordered = useMemo(() => applyLayout(entries, layout), [entries, layout]);
+  const ordered = useMemo(() => storageKey === null ? entries : applyLayout(entries, layout), [entries, layout, storageKey]);
 
   const move = useCallback((id: string, toIndex: number) => setSaved((prev) => {
     const ids = applyLayout(entries, prev).map((entry) => entry.id);

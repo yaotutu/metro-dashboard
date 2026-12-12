@@ -38,7 +38,9 @@ yarn-error.log*
 .vercel
 
 # generated collection plugin registry
-/src/lib/server/plugins.generated.ts
+/tests/plugins.generated.ts
+/apps/plugins/dist/
+/.metro-plugins/
 
 # typescript
 *.tsbuildinfo

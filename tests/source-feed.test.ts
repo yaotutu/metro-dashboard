@@ -3,7 +3,7 @@ import { mkdtemp, rename, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { getSourceSnapshot } from '../src/lib/server/source-feed';
+import { getSourceSnapshot } from '../apps/plugins/src/source-feed';
 
 test('registered feeds share requests, keep stale data on failure, and invalidate on URL change', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'metro-proxy-'));

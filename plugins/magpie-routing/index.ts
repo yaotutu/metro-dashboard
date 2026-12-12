@@ -43,7 +43,7 @@ export function magpieRoutingManifest(trace: RoutingTrace): MetroManifest {
 export default defineCollectionPlugin({
   metadata: {
     supportedSizes: [{ columns: 4, rows: 2 }, { columns: 4, rows: 4 }],
-    id: 'magpie-routing', title: 'Magpie Routing', description: 'Stream agent-to-model routing activity.', kind: 'integration', environment: ['MAGPIE_URL'],
+    id: 'magpie-routing', title: 'Magpie Routing', description: '展示 Magpie 网关的实时路由，无需填写磁贴参数。', kind: 'integration', environment: ['MAGPIE_URL'],
   },
   // 不缓存：浏览器问一次就取一次 trace。磁贴是"此刻"的画面，
   // 缓存一秒就慢一秒——磁砖上的鸟比 Magpie 自己的页面晚到，看着像另一台机器。

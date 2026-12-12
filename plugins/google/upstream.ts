@@ -123,7 +123,8 @@ function toAccount(group: QuotaGroup, idx: number): QuotaAccount {
 }
 
 export async function readGoogle(signal: AbortSignal): Promise<QuotaAccount[]> {
-  const accessToken = await getAccessToken(signal);
+  const suppliedToken = process.env.GOOGLE_ACCESS_TOKEN?.trim();
+  const accessToken = suppliedToken || await getAccessToken(signal);
   const response = await fetch(QUOTA_URL, {
     method: 'POST',
     headers: {
@@ -135,6 +136,7 @@ export async function readGoogle(signal: AbortSignal): Promise<QuotaAccount[]> {
     signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
     cache: 'no-store',
   });
+  if (suppliedToken && response.status === 401) throw new Error('Google 访问令牌无效或已过期，请在磁贴管理中替换。');
   if (!response.ok) throw new Error(`Google 额度接口返回 HTTP ${response.status}`);
   const data = await response.json() as { groups?: QuotaGroup[] };
   if (!Array.isArray(data?.groups) || !data.groups.length) throw new Error('Google 接口未返回额度分组');

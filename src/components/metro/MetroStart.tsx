@@ -21,8 +21,8 @@ import { isSameSpan, type MetroEntry } from './types';
  */
 export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', packing, title, paused = false, status, empty, children }: {
   entries: readonly MetroEntry[];
-  /** localStorage key for the saved arrangement; give each screen its own. */
-  storageKey?: string;
+  /** localStorage key for the saved arrangement; give each screen its own. Pass null to display the supplied arrangement read-only. */
+  storageKey?: string | null;
   packing?: 'dense' | 'ordered';
   /** Screen name for assistive tech. */
   title: string;
@@ -41,7 +41,7 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
   const savedPositions = positions?.[profile === 'landscape' ? 'landscape' : 'portrait'] ?? noTilePlacements;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const editingEntry = ordered.find((entry) => entry.id === editingId);
+  const editingEntry = storageKey === null ? undefined : ordered.find((entry) => entry.id === editingId);
   const editing = editingEntry !== undefined;
 
   const screenRef = useRef<HTMLElement>(null);
@@ -163,13 +163,13 @@ export function MetroStart({ entries, storageKey = 'metro.start.layout.v1', pack
   return (
     <>
       <main ref={screenRef} className="metro-screen" aria-label={title} tabIndex={0} data-paused={paused} data-editing={editing}
-        onPointerDown={reorder.onPointerDown}>
+        onPointerDown={storageKey === null ? undefined : reorder.onPointerDown}>
         <StartBackdrop />
         <h1 className="sr-only">{title}</h1>
         {ordered.length ? (
           <>
             {status}
-            <div ref={wallRef} onContextMenu={reorder.onContextMenu} onLostPointerCapture={reorder.onLostPointerCapture}>
+            <div ref={wallRef} onContextMenu={storageKey === null ? undefined : reorder.onContextMenu} onLostPointerCapture={storageKey === null ? undefined : reorder.onLostPointerCapture}>
               <TileEditContext.Provider value={editing}>
                 <TileGrid packing={packing} positions={reorder.preview?.positions ?? placements} selectedId={editingEntry?.id} dropSlot={reorder.preview?.dropSlot}>
                   {ordered.map((entry, index) => children(entry, index))}

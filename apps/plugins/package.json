@@ -1,0 +1,24 @@
+{
+  "name": "@metro-dashboard/plugin-host",
+  "version": "0.1.0",
+  "type": "commonjs",
+  "main": "dist/main.js",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env.local dist/main.js",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@metro-dashboard/plugin-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

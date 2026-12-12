@@ -1,0 +1,20 @@
+{
+  "name": "@metro-dashboard/magpie-routing",
+  "version": "0.1.1",
+  "type": "commonjs",
+  "main": "index.js",
+  "dependencies": {
+    "@metro-dashboard/plugin-sdk": "0.1.0"
+  },
+  "metro": {
+    "id": "magpie-routing",
+    "apiVersion": 1,
+    "permissions": {
+      "network": true,
+      "environment": [
+        "MAGPIE_URL"
+      ]
+    }
+  },
+  "description": "Magpie 路由"
+}

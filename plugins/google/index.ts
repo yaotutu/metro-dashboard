@@ -22,9 +22,13 @@ export function googleManifest(accounts: readonly QuotaAccount[]): MetroManifest
 export default defineCollectionPlugin({
   metadata: {
     supportedSizes: [{ columns: 2, rows: 2 }, { columns: 4, rows: 2 }],
-    id: 'google', title: 'Google Quotas', description: 'Read Google model quotas using Antigravity credentials.', kind: 'integration', config: { account: { description: 'Select the content for this tile.', required: true } }, environment: ['GOOGLE_TOKEN_FILE', 'GOOGLE_QUOTA_URL', 'GOOGLE_ANTIGRAVITY_UA', 'AGY_BIN'],
+    id: 'google', title: 'Google Quotas', description: 'Read Google model quotas using Antigravity credentials.', kind: 'integration', config: { account: { label: '额度分组', description: '从 Google 返回的额度分组中选择要展示的一组。', required: true, discoverable: true } }, credentials: { accessToken: { label: 'Google 访问令牌', description: '可选。填写后取代 Antigravity 登录凭证，过期后需手动替换。', environment: 'GOOGLE_ACCESS_TOKEN' } }, environment: ['GOOGLE_ACCESS_TOKEN', 'GOOGLE_TOKEN_FILE', 'GOOGLE_QUOTA_URL', 'GOOGLE_ANTIGRAVITY_UA', 'AGY_BIN'],
   },
   timeoutMs: 65_000,
+  async discoverChoices({ signal }) {
+    const accounts = await readGoogle(signal);
+    return accounts.map(({ name }) => ({ value: name, label: name }));
+  },
   async collectTile(context): Promise<import('@metro-dashboard/plugin-sdk').PluginTileContent> {
     const tile = (await this.collect(context)).tiles.find(entry => entry.content.block === 'meters' && entry.content.title === context.config?.account);
     if (!tile) return { content: { block: 'text', title: 'google', text: '暂时没有此项内容' } };

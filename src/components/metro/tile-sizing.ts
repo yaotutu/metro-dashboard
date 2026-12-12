@@ -1,8 +1,8 @@
-import { isSameSpan, parseTileDimensions, type MetroSizeOption, type TileDimensions, type TileSpan } from './types';
+import { isSameSpan, type MetroSizeOption, type TileDimensions, type TileSpan } from './types';
 
 import { crossTracks } from '@metro-dashboard/plugin-sdk';
 
-export { crossTracks };
+export { crossTracks, scaledSizeOptions } from '@metro-dashboard/plugin-sdk';
 export type TileProfile = 'portrait' | 'compact-portrait' | 'landscape';
 
 export function tileDimensionsFor(span: TileSpan, profile: TileProfile): TileDimensions {
@@ -25,21 +25,6 @@ export function tileLayoutFor(bases: readonly TileDimensions[] | undefined, size
 
 export function supportsTileSize(bases: readonly TileDimensions[] | undefined, size: TileDimensions): boolean {
   return tileLayoutFor(bases, size) !== undefined;
-}
-
-export function scaledSizeOptions(bases: readonly TileDimensions[]): MetroSizeOption[] {
-  const options = new Map<string, MetroSizeOption>();
-  for (const base of bases) {
-    for (let scale = 1; ; scale++) {
-      const columns = base.columns * scale;
-      const rows = base.rows * scale;
-      if (Math.min(columns, rows) > crossTracks || !parseTileDimensions(columns, rows)) break;
-      const label = `${columns}×${rows}`;
-      options.set(label, { id: label, label, span: { columns, rows } });
-    }
-  }
-  return [...options.values()].sort((a, b) => a.span.columns * a.span.rows - b.span.columns * b.span.rows
-    || a.span.columns - b.span.columns);
 }
 
 export function sizeChoicesFor(options: readonly MetroSizeOption[], activeSpan: TileSpan | undefined, profile: TileProfile) {

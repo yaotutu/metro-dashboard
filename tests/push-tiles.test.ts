@@ -3,10 +3,11 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import push from '../apps/plugins/src/builtins/push';
 import {
   findPushSlot, PushError, readPushSlots, recordIsFresh, resolvePushedTile, verifyPushToken,
   type PushRecord, type PushTileSlot,
-} from '../src/lib/server/push-tiles';
+} from '../apps/plugins/src/push-tiles';
 
 async function withPushFiles(fn: (dir: string) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), 'metro-push-'));
@@ -127,7 +128,7 @@ test('records fresh within staleAfterMs stay visible and older ones drop', async
 
 test('the push plugin tells the wall as soon as a tile lands', async () => {
   await withPushFiles(async (dir) => {
-    const plugin = (await import('../src/lib/server/builtins/push')).default;
+    const plugin = (await import('../apps/plugins/src/builtins/push')).default;
     let notified = 0;
     const stop = plugin.subscribe?.(() => { notified += 1; });
     assert.ok(stop, 'the push plugin has a push channel');
@@ -144,5 +145,12 @@ test('the push plugin tells the wall as soon as a tile lands', async () => {
     } finally {
       stop?.();
     }
+  });
+});
+
+test('push options expose registered slots without their credentials', async () => {
+  await withPushFiles(async dir => {
+    await slotOf(dir, { tiles: [{ id: 'deploy', title: '部署状态', token: 'private-example' }] });
+    assert.deepEqual(await push.discoverChoices(), [{ value: 'deploy', label: '部署状态 · deploy' }]);
   });
 });

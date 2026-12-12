@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { scaledSizeOptions, supportsTileSize, tileDimensionsFor, tileLayoutFor } from '../src/components/metro/tile-sizing';
 import { tileSizes } from '../src/components/metro/types';
 import { parseSupportedSizes } from '@metro-dashboard/plugin-sdk';
-import { resolveDashboardConfig } from '../src/lib/server/dashboard-config';
-import { registeredPlugins, type RegisteredPluginId } from '../src/lib/server/plugins.generated';
+import { resolveDashboardConfig } from '../apps/plugins/src/dashboard-config';
+import { registeredPlugins, type RegisteredPluginId } from './plugins.generated';
 
 test('every registered plugin declares valid dimensions and documents them', async () => {
   for (const [id, load] of Object.entries(registeredPlugins)) {
@@ -20,7 +20,7 @@ test('every registered plugin declares valid dimensions and documents them', asy
 });
 
 test('default and showcase configurations choose supported dimensions in every profile', async () => {
-  for (const file of ['dashboard.config.json', 'examples/showcase/dashboard.json']) {
+  for (const file of [process.env.METRO_TEST_DASHBOARD_CONFIG ?? 'dashboard.config.json', 'examples/showcase/dashboard.json']) {
     const { sources } = resolveDashboardConfig(JSON.parse(readFileSync(file, 'utf8')));
     assert.ok(sources.length, file);
     for (const source of sources) {

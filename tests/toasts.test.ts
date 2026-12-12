@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EXHAUSTED_THRESHOLD, LOW_THRESHOLD, diffToastEvents } from '../src/lib/dashboard/toasts';
 import { mergeTiles, payloadToManifest } from '../src/lib/dashboard/manifests';
-import { resolvePushedTile } from '../src/lib/server/push-tiles';
+import { resolvePushedTile } from '../apps/plugins/src/push-tiles';
 import type { TileNotification, TileSpec } from '@metro-dashboard/plugin-sdk';
 
 const span = { columns: 2, rows: 2 };

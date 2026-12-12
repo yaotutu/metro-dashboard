@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import photos from '../plugins/photos';
 import type { CollectionPlugin } from '@metro-dashboard/plugin-sdk';
-import { getPluginSnapshot, subscribePlugin } from '../src/lib/server/plugin-feed';
-import { pluginLoaders } from '../src/lib/server/plugins.generated';
+import { getPluginSnapshot, subscribePlugin } from '../apps/plugins/src/plugin-feed';
+import { pluginLoaders } from '../apps/plugins/src/loaders';
 
 const note = (id: string, text: string) => ({ tiles: [{ id, template: 'note' as const, data: { text } }] });
 
@@ -66,6 +67,8 @@ test('a timed-out plugin is aborted and a successful sibling still supplies data
     },
   } }));
   t.after(() => { pluginLoaders.delete('timeout-test'); });
+  pluginLoaders.set('photos', async () => ({ default: photos }));
+  t.after(() => pluginLoaders.delete('photos'));
   const result = await getPluginSnapshot(['timeout-test', 'photos'], {});
   assert.equal(signal?.aborted, true);
   assert.equal(result?.degraded, true);
